@@ -93,7 +93,7 @@ export function WalletScanner({
     connectedAddress === scannedAddress;
 
   return (
-    <div className="rounded-3xl border border-slate-800 bg-[#0D1322] p-5 sm:p-6 shadow-xl shadow-black/25">
+    <div className="enterprise-card rounded-3xl p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-white sm:text-xl">
@@ -266,25 +266,25 @@ export function WalletScanner({
               </span>{' '}
               {t.foundSummarySuffix}.
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <button
                 type="button"
                 onClick={onSelectEmptyOnly}
-                className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 sm:py-1.5"
               >
                 {t.selectEmpty}
               </button>
               <button
                 type="button"
                 onClick={onSelectAllUnprotected}
-                className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20"
+                className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 sm:py-1.5"
               >
                 {t.selectUnprotected}
               </button>
               <button
                 type="button"
                 onClick={onClearSelection}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-700"
+                className="col-span-2 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-700 sm:col-span-1 sm:py-1.5"
               >
                 {t.clearSelection}
               </button>
@@ -310,8 +310,152 @@ export function WalletScanner({
             </div>
           )}
 
-          {/* Token list */}
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-800">
+          {/* Mobile native cards (zero horizontal scroll) */}
+          <div className="mt-4 space-y-2.5 md:hidden">
+            {accounts.map((acc) => {
+              const checked = selectedAddresses.has(acc.address);
+              const disabled = Boolean(acc.isFrozen);
+              return (
+                <div
+                  key={`m-${acc.address}`}
+                  onClick={() => {
+                    if (!disabled) onToggleSelect(acc.address);
+                  }}
+                  className={`rounded-2xl border p-3.5 transition ${
+                    disabled
+                      ? 'cursor-not-allowed border-slate-800 bg-slate-950/40 opacity-55'
+                      : checked
+                        ? 'border-amber-500/50 bg-amber-500/10 shadow-sm shadow-amber-500/10'
+                        : 'border-white/[0.08] bg-slate-950/60 active:bg-slate-900'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={checked && !disabled}
+                        disabled={disabled}
+                        onChange={() => {}}
+                        className="h-4 w-4 shrink-0 rounded border-slate-600 bg-slate-900 accent-amber-500"
+                      />
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
+                          acc.isFrozen
+                            ? 'bg-slate-700/40 text-slate-400'
+                            : acc.kind === 'nft'
+                              ? 'bg-purple-500/15 text-purple-300'
+                              : acc.kind === 'openorders'
+                                ? 'bg-cyan-500/15 text-cyan-300'
+                                : acc.isProtected
+                                  ? 'bg-sky-500/15 text-sky-300'
+                                  : acc.isEmpty
+                                    ? 'bg-emerald-500/15 text-emerald-300'
+                                    : 'bg-orange-500/15 text-orange-300'
+                        }`}
+                      >
+                        {acc.isFrozen ? (
+                          <Lock className="h-4 w-4" />
+                        ) : acc.kind === 'nft' ? (
+                          <Image className="h-4 w-4" />
+                        ) : acc.kind === 'openorders' ? (
+                          <Layers className="h-4 w-4" />
+                        ) : acc.isProtected ? (
+                          <Shield className="h-4 w-4" />
+                        ) : acc.isEmpty ? (
+                          <Trash2 className="h-4 w-4" />
+                        ) : (
+                          <Flame className="h-4 w-4" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-white">
+                          <span className="truncate">
+                            {acc.symbol ?? shortenAddress(acc.mint, 4)}
+                          </span>
+                          {acc.programId === 'token-2022' && (
+                            <span className="shrink-0 rounded bg-purple-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-purple-300">
+                              2022
+                            </span>
+                          )}
+                        </div>
+                        <div
+                          className="notranslate truncate font-mono text-[11px] text-slate-400"
+                          translate="no"
+                        >
+                          {acc.name ?? shortenAddress(acc.mint, 5)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-right font-mono">
+                      <div className="text-xs font-extrabold text-amber-300 tabular-nums">
+                        {formatSol(acc.lamports, true)} SOL
+                      </div>
+                      <div className="text-[10px] text-slate-400 tabular-nums">
+                        {acc.isEmpty
+                          ? '0'
+                          : acc.uiAmount.toLocaleString('en-US', {
+                              maximumFractionDigits: 4,
+                            })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center justify-between gap-2 pl-6">
+                    {acc.isFrozen ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-600 bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                        <Lock className="h-3 w-3" />
+                        {t.statusFrozen}
+                      </span>
+                    ) : acc.kind === 'nft' ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-purple-500/35 bg-purple-500/10 px-2 py-0.5 text-[10px] font-semibold text-purple-300">
+                        <Image className="h-3 w-3" />
+                        {extras.statusNftBurn}
+                      </span>
+                    ) : acc.kind === 'openorders' ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-semibold text-cyan-300">
+                        <Layers className="h-3 w-3" />
+                        {extras.statusOpenOrders}
+                      </span>
+                    ) : acc.isProtected ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                        <Shield className="h-3 w-3" />
+                        {t.statusProtected}
+                      </span>
+                    ) : acc.isEmpty ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        {t.statusEmpty}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 text-[10px] font-semibold text-orange-300">
+                        {t.statusBurnClose}
+                      </span>
+                    )}
+
+                    {!acc.isDemo && (
+                      <a
+                        href={
+                          acc.kind === 'openorders'
+                            ? getSolscanAccountUrl(acc.address, network)
+                            : getSolscanTokenUrl(acc.mint, network)
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-[10px] font-semibold text-slate-400 hover:text-amber-300"
+                      >
+                        Solscan
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop token list */}
+          <div className="mt-4 hidden overflow-x-auto rounded-2xl border border-slate-800 md:block">
             <table className="w-full min-w-[540px] border-collapse text-left text-sm">
               <thead className="bg-slate-900/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 <tr>

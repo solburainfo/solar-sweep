@@ -28,7 +28,7 @@ export function HowItWorks({ t }: HowItWorksProps) {
   ];
 
   return (
-    <section className="rounded-3xl border border-slate-800 bg-[#0D1322] p-6 sm:p-8">
+    <section className="enterprise-card rounded-3xl p-4 sm:p-7">
       <h2 className="text-lg font-bold text-white sm:text-xl">{t.howTitle}</h2>
       <div className="mt-5 grid gap-4 md:grid-cols-3">
         {steps.map((step) => {

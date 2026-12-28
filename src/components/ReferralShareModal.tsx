@@ -220,8 +220,8 @@ export function ReferralShareModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-3xl rounded-3xl border border-slate-700 bg-[#0D1322] p-5 sm:p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-4">
+      <div className="relative max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-[#0D1322] p-4 shadow-2xl sm:p-6">
         <button
           type="button"
           onClick={onClose}
@@ -249,18 +249,18 @@ export function ReferralShareModal({
         </div>
 
         {/* Actions */}
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="h-10 rounded-xl border border-slate-700 bg-slate-800 px-4 text-sm font-semibold text-slate-200 transition hover:bg-slate-700"
+            className="h-10 w-full rounded-xl border border-slate-700 bg-slate-800 px-4 text-sm font-semibold text-slate-200 transition hover:bg-slate-700 sm:w-auto"
           >
             {t.shareClose}
           </button>
           <button
             type="button"
             onClick={handleCopyCaption}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-pink-500/40 bg-pink-500/15 px-4 text-sm font-bold text-pink-200 transition hover:bg-pink-500/25"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-pink-500/40 bg-pink-500/15 px-4 text-sm font-bold text-pink-200 transition hover:bg-pink-500/25 sm:w-auto"
           >
             {captionCopied ? (
               <>
@@ -277,7 +277,7 @@ export function ReferralShareModal({
           <button
             type="button"
             onClick={handleDownload}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 text-sm font-bold text-amber-300 transition hover:bg-amber-500/25"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 text-sm font-bold text-amber-300 transition hover:bg-amber-500/25 sm:w-auto"
           >
             <Download className="h-4 w-4" />
             {t.shareDownload}
@@ -286,7 +286,7 @@ export function ReferralShareModal({
             href={tweetUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-950 transition hover:bg-slate-200"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-950 transition hover:bg-slate-200 sm:w-auto"
           >
             <Share2 className="h-4 w-4" />
             {t.shareOnX}

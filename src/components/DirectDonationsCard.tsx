@@ -103,7 +103,7 @@ export function DirectDonationsCard({
   return (
     <section
       id="direct-donations"
-      className="scroll-mt-24 rounded-3xl border border-slate-800 bg-gradient-to-br from-[#0F172A] via-[#111827] to-[#0B1120] p-6 sm:p-7 shadow-xl shadow-black/30"
+      className="enterprise-card scroll-mt-24 rounded-3xl p-4 sm:p-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
@@ -121,7 +121,7 @@ export function DirectDonationsCard({
         </div>
 
         {/* Network selector pills */}
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
           {DONATION_WALLETS.map((w) => (
             <button
               key={w.id}
@@ -130,7 +130,7 @@ export function DirectDonationsCard({
                 setActiveChain(w.id);
                 setCopied(false);
               }}
-              className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${tabStyle(w.id)}`}
+              className={`rounded-xl border px-3 py-2.5 text-center text-xs font-bold transition sm:py-2 ${tabStyle(w.id)}`}
             >
               <span className="notranslate" translate="no">
                 {w.shortLabel}
@@ -205,11 +205,11 @@ export function DirectDonationsCard({
               {activeWallet.address}
             </div>
 
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:brightness-110"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 px-4 text-xs font-bold text-slate-950 transition hover:brightness-110"
               >
                 {copied ? (
                   <>
@@ -228,7 +228,7 @@ export function DirectDonationsCard({
                 href={activeWallet.explorerUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-slate-600 hover:bg-slate-800"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 text-xs font-semibold text-slate-200 transition hover:border-slate-600 hover:bg-slate-800"
               >
                 <span>
                   {d.viewExplorer} {activeWallet.explorerName}

@@ -766,7 +766,7 @@ function SolarSweepApp({
         showDevnetToggle={showDevnetToggle}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
         {activePage === 'vision' ? (
           <VisionRoadmapPage
             t={t}
@@ -830,21 +830,7 @@ function SolarSweepApp({
             />
           </div>
 
-          <div className="lg:col-span-4 space-y-5">
-            <SupporterProfileCard
-              t={t}
-              profile={profile}
-              onChangeProfile={handleChangeProfile}
-            />
-            <ReferralCard
-              t={t}
-              connectedAddress={publicKey?.toBase58() ?? null}
-              referrerAddress={referrerAddress}
-              onChangeReferrer={handleChangeReferrer}
-              onOpenReferralCard={(link, address) =>
-                setReferralModalData({ link, address })
-              }
-            />
+          <div className="lg:col-span-4 space-y-4">
             <SplitAndSweepPanel
               t={t}
               lang={lang}
@@ -869,6 +855,20 @@ function SolarSweepApp({
               onToggleLeftoverSol={setIncludeLeftoverSol}
               effectiveReferrer={effectiveReferrer}
               referralLamports={previewReferralLamports}
+            />
+            <SupporterProfileCard
+              t={t}
+              profile={profile}
+              onChangeProfile={handleChangeProfile}
+            />
+            <ReferralCard
+              t={t}
+              connectedAddress={publicKey?.toBase58() ?? null}
+              referrerAddress={referrerAddress}
+              onChangeReferrer={handleChangeReferrer}
+              onOpenReferralCard={(link, address) =>
+                setReferralModalData({ link, address })
+              }
             />
           </div>
         </div>
@@ -900,7 +900,13 @@ function SolarSweepApp({
         )}
       </main>
 
-      <footer className="border-t border-slate-800/80 px-4 py-6 text-center text-xs text-slate-500">
+      <footer
+        className={`border-t border-white/[0.07] px-4 pt-6 text-center text-xs text-slate-500 ${
+          activePage === 'sweep' && selectedAccounts.length > 0
+            ? 'pb-24 lg:pb-6'
+            : 'pb-6'
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <span className="font-semibold text-slate-400">SOLAR SWEEP</span>
           <span>•</span>
@@ -923,6 +929,40 @@ function SolarSweepApp({
           </a>
         </div>
       </footer>
+
+      {/* Sticky Mobile Quick-Action Sweep Bar */}
+      {activePage === 'sweep' && selectedAccounts.length > 0 && (
+        <div className="fixed inset-x-3 bottom-3 z-30 lg:hidden">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-[#0B1120]/95 px-4 py-3 shadow-2xl shadow-black/80 backdrop-blur-xl">
+            <div className="min-w-0">
+              <div className="font-mono text-xs font-extrabold text-white tabular-nums">
+                {selectedAccounts.length} •{' '}
+                <span className="text-amber-300">
+                  {(
+                    selectedAccounts.reduce((s, a) => s + a.lamports, 0) /
+                    LAMPORTS_PER_SOL
+                  ).toFixed(4)}{' '}
+                  SOL
+                </span>
+              </div>
+              <div className="truncate text-[10px] text-slate-400">
+                {splitPercent}% Solar / {100 - splitPercent}% Wallet
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                document
+                  .getElementById('sweep-panel')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 px-4 text-xs font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20"
+            >
+              {t.ctaSweep}
+            </button>
+          </div>
+        </div>
+      )}
 
       {shareResult && (
         <ShareCardModal

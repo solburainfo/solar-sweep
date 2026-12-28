@@ -70,7 +70,7 @@ export function VisionRoadmapPage({
   return (
     <div className="space-y-8">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-[#0F172A] via-[#111827] to-[#0B1120] p-6 sm:p-10 shadow-2xl shadow-black/40">
+      <section className="enterprise-card relative overflow-hidden rounded-3xl p-4 sm:p-8 lg:p-10">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
 

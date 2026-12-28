@@ -207,7 +207,7 @@ export function Leaderboard({
   return (
     <section
       id="leaderboard"
-      className="scroll-mt-24 rounded-3xl border border-slate-800 bg-[#0D1322] p-6 sm:p-8 shadow-xl shadow-black/25"
+      className="enterprise-card scroll-mt-24 rounded-3xl p-4 sm:p-7"
     >
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">
@@ -246,8 +246,8 @@ export function Leaderboard({
       </div>
 
       {/* Platform Competition Tabs + Sync button */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-0.5">
           {tabs.map((tab) => {
             const active = filter === tab.id;
             return (
@@ -255,7 +255,7 @@ export function Leaderboard({
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                   active
                     ? 'border-amber-500/60 bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/25'
                     : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
@@ -330,8 +330,153 @@ export function Leaderboard({
         </div>
       )}
 
-      {/* Table */}
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-800">
+      {/* Mobile Rank Cards (zero horizontal scroll) */}
+      <div className="mt-4 space-y-2.5 md:hidden">
+        {visibleRows.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/40 px-4 py-8 text-center text-xs text-slate-400">
+            {t.lbNoMatches}
+          </div>
+        ) : (
+          visibleRows.map(({ entry, rank }) => {
+            const xNorm = entry.xHandle
+              ? normalizeSocialHandle(entry.xHandle)
+              : '';
+            const tkNorm = entry.tiktokHandle
+              ? normalizeSocialHandle(entry.tiktokHandle)
+              : '';
+            const igNorm = entry.instagramHandle
+              ? normalizeSocialHandle(entry.instagramHandle)
+              : '';
+            const isMe = isCurrentUser(entry);
+            return (
+              <div
+                key={`m-${entry.id}`}
+                className={`rounded-2xl border p-3.5 transition ${
+                  isMe
+                    ? 'border-emerald-500/45 bg-emerald-500/10'
+                    : 'border-white/[0.08] bg-slate-950/60'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border font-mono text-xs font-extrabold ${rankStyle(
+                        rank
+                      )}`}
+                    >
+                      #{rank}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="truncate text-sm font-bold text-white">
+                          {entry.username}
+                        </span>
+                        {entry.isOnChain && (
+                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                            {t.lbOnChainBadge}
+                          </span>
+                        )}
+                        {!entry.isDemo && projectStage === 'phase1_launch' && (
+                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">
+                            {extras.phase1Badge}
+                          </span>
+                        )}
+                        {!entry.isDemo && projectStage === 'phase2_pending' && (
+                          <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-300">
+                            {extras.pendingBadge}
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        className="notranslate font-mono text-[11px] text-slate-500"
+                        translate="no"
+                      >
+                        {entry.walletShort} • {entry.accountsSwept}x
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 text-right font-mono tabular-nums">
+                    {projectStage === 'phase1_launch' ? (
+                      <>
+                        <div className="text-sm font-extrabold text-amber-300">
+                          +€{getEntryEur(entry).toFixed(2)}
+                        </div>
+                        <div
+                          className="notranslate text-[10px] text-slate-500"
+                          translate="no"
+                        >
+                          {(entry.solarSol ?? entry.totalSol).toFixed(4)} SOL
+                        </div>
+                      </>
+                    ) : projectStage === 'phase2_pending' ? (
+                      <>
+                        <div className="text-sm font-extrabold text-emerald-400">
+                          +€{getEntryEur(entry).toFixed(2)}
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          ~{entry.wattsFunded.toFixed(2)} W
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-sm font-extrabold text-emerald-400">
+                        +{entry.wattsFunded.toFixed(2)} W
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {xNorm && (
+                      <a
+                        href={getSocialUrl('x', xNorm)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-200"
+                      >
+                        X @{xNorm}
+                      </a>
+                    )}
+                    {tkNorm && (
+                      <a
+                        href={getSocialUrl('tiktok', tkNorm)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-pink-500/30 bg-pink-500/10 px-2 py-0.5 text-[10px] font-semibold text-pink-200"
+                      >
+                        TT @{tkNorm}
+                      </a>
+                    )}
+                    {igNorm && (
+                      <a
+                        href={getSocialUrl('instagram', igNorm)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-[10px] font-semibold text-purple-200"
+                      >
+                        IG @{igNorm}
+                      </a>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenCertificate(entry)}
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 text-[11px] font-bold text-amber-300"
+                  >
+                    <Award className="h-3.5 w-3.5" />
+                    <span>{t.lbCertificateBtn}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="mt-4 hidden overflow-x-auto rounded-2xl border border-slate-800 md:block">
         <table className="w-full min-w-[700px] border-collapse text-left text-sm">
           <thead className="bg-slate-900/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             <tr>

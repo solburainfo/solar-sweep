@@ -24,7 +24,7 @@ export function SupporterProfileCard({
   profile,
   onChangeProfile,
 }: SupporterProfileCardProps) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
 
   const updateField = (field: keyof UserProfile, value: string) => {
@@ -44,7 +44,7 @@ export function SupporterProfileCard({
   const displayName = profile.username.trim();
 
   return (
-    <div className="rounded-3xl border border-slate-800 bg-[#0D1322] p-5 shadow-xl shadow-black/25">
+    <div className="enterprise-card rounded-3xl p-4 sm:p-5">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}

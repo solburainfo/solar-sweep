@@ -205,8 +205,8 @@ export function SplitAndSweepPanel({
   };
 
   return (
-    <aside className="lg:sticky lg:top-28">
-      <div className="rounded-3xl border border-slate-800 bg-[#0D1322] p-5 sm:p-6 shadow-xl shadow-black/25">
+    <aside id="sweep-panel" className="scroll-mt-24 lg:sticky lg:top-24">
+      <div className="enterprise-card rounded-3xl p-4 sm:p-6">
         <h2 className="text-lg font-bold text-white sm:text-xl">
           {t.panelTitle}
         </h2>

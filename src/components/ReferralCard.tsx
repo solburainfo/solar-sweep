@@ -75,7 +75,7 @@ export function ReferralCard({
   };
 
   return (
-    <div className="rounded-3xl border border-slate-800 bg-[#0D1322] p-5 shadow-xl shadow-black/25">
+    <div className="enterprise-card rounded-3xl p-4 sm:p-5">
       <button
         type="button"
         onClick={() => {
