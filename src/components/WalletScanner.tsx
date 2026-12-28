@@ -1,0 +1,477 @@
+import { useState } from 'react';
+import {
+  Search,
+  Sparkles,
+  AlertTriangle,
+  ExternalLink,
+  Shield,
+  Flame,
+  CheckCircle2,
+  Loader2,
+  Trash2,
+  Settings2,
+  Lock,
+  Image,
+  Layers,
+} from 'lucide-react';
+import { LAMPORTS_PER_SOL } from '@solana/web3.js';
+import {
+  getSolscanAccountUrl,
+  getSolscanTokenUrl,
+  type NetworkId,
+} from '../config';
+import type { Lang, TranslationDict } from '../i18n';
+import { getExtrasTranslations } from '../locales/extras';
+import {
+  formatSol,
+  shortenAddress,
+  type ScannedTokenAccount,
+} from '../lib/solana';
+
+interface WalletScannerProps {
+  t: TranslationDict;
+  lang: Lang;
+  network: NetworkId;
+  addressInput: string;
+  onAddressInputChange: (val: string) => void;
+  onScan: (addr?: string) => void;
+  onLoadDemo: () => void;
+  isScanning: boolean;
+  scanError: string | null;
+  accounts: ScannedTokenAccount[];
+  selectedAddresses: Set<string>;
+  onToggleSelect: (address: string) => void;
+  onSelectEmptyOnly: () => void;
+  onSelectAllUnprotected: () => void;
+  onClearSelection: () => void;
+  isDemoMode: boolean;
+  scannedAddress: string | null;
+  connectedAddress: string | null;
+  solPriceEur: number;
+  customMainnetRpc: string;
+  onSaveCustomMainnetRpc: (url: string) => void;
+}
+
+export function WalletScanner({
+  t,
+  lang,
+  network,
+  addressInput,
+  onAddressInputChange,
+  onScan,
+  onLoadDemo,
+  isScanning,
+  scanError,
+  accounts,
+  selectedAddresses,
+  onToggleSelect,
+  onSelectEmptyOnly,
+  onSelectAllUnprotected,
+  onClearSelection,
+  isDemoMode,
+  scannedAddress,
+  connectedAddress,
+  solPriceEur,
+  customMainnetRpc,
+  onSaveCustomMainnetRpc,
+}: WalletScannerProps) {
+  const extras = getExtrasTranslations(lang);
+  const [rpcOpen, setRpcOpen] = useState(false);
+  const [rpcDraft, setRpcDraft] = useState(customMainnetRpc);
+  const [rpcSavedNotice, setRpcSavedNotice] = useState(false);
+  const totalLockedLamports = accounts.reduce((sum, a) => sum + a.lamports, 0);
+  const totalLockedSol = totalLockedLamports / LAMPORTS_PER_SOL;
+  const hasNftAccounts = accounts.some((a) => a.kind === 'nft');
+
+  const hasNonZeroSelected = accounts.some(
+    (a) => selectedAddresses.has(a.address) && !a.isEmpty
+  );
+
+  const isConnectedMatch =
+    Boolean(connectedAddress) &&
+    Boolean(scannedAddress) &&
+    connectedAddress === scannedAddress;
+
+  return (
+    <div className="rounded-3xl border border-slate-800 bg-[#0D1322] p-5 sm:p-6 shadow-xl shadow-black/25">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-white sm:text-xl">
+            {t.scannerTitle}
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">{t.scannerDesc}</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onLoadDemo}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          {t.tryDemoButton}
+        </button>
+      </div>
+
+      {/* Address Input */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onScan();
+        }}
+        className="mt-4 flex flex-col gap-2.5 sm:flex-row"
+      >
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <input
+            type="text"
+            value={addressInput}
+            onChange={(e) => onAddressInputChange(e.target.value)}
+            placeholder={t.addressPlaceholder}
+            className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/80 pl-10 pr-4 font-mono text-sm text-slate-100 placeholder:font-sans placeholder:text-slate-500 focus:border-amber-500/60 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={isScanning}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-slate-100 px-5 text-sm font-bold text-slate-950 transition hover:bg-white disabled:opacity-60"
+        >
+          {isScanning ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t.scanning}
+            </>
+          ) : (
+            t.scanButton
+          )}
+        </button>
+      </form>
+
+      {/* Active mode badge */}
+      {(isDemoMode || isConnectedMatch) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {isDemoMode && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-300">
+              <Sparkles className="h-3 w-3" />
+              {t.demoActiveBadge}
+            </span>
+          )}
+          {!isDemoMode && isConnectedMatch && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300">
+              <CheckCircle2 className="h-3 w-3" />
+              {t.connectedWalletBadge}: {shortenAddress(connectedAddress!, 5)}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Optional Mainnet RPC Settings */}
+      {network === 'mainnet' && (
+        <div className="mt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setRpcDraft(customMainnetRpc);
+                setRpcSavedNotice(false);
+                setRpcOpen((prev) => !prev);
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 transition hover:text-amber-300"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              <span>{t.rpcSettingsToggle}</span>
+            </button>
+            <span className="font-mono text-[11px] text-slate-500">
+              {customMainnetRpc.trim()
+                ? t.rpcSettingsUsingCustom
+                : t.rpcSettingsUsingProxy}
+            </span>
+          </div>
+
+          {rpcOpen && (
+            <div className="mt-2.5 rounded-2xl border border-slate-800 bg-slate-950/70 p-3.5">
+              <label className="block text-xs font-semibold text-slate-300">
+                {t.rpcSettingsLabel}
+              </label>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="url"
+                  value={rpcDraft}
+                  onChange={(e) => {
+                    setRpcDraft(e.target.value);
+                    setRpcSavedNotice(false);
+                  }}
+                  placeholder={t.rpcSettingsPlaceholder}
+                  className="h-9 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500/60 focus:outline-none"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSaveCustomMainnetRpc(rpcDraft.trim());
+                      setRpcSavedNotice(true);
+                    }}
+                    className="h-9 rounded-lg bg-amber-500 px-3 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
+                  >
+                    {t.rpcSettingsSave}
+                  </button>
+                  {customMainnetRpc.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRpcDraft('');
+                        onSaveCustomMainnetRpc('');
+                        setRpcSavedNotice(true);
+                      }}
+                      className="h-9 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-300 transition hover:bg-slate-700"
+                    >
+                      {t.rpcSettingsReset}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+                {t.rpcSettingsHint}
+                {rpcSavedNotice && (
+                  <span className="ml-2 font-semibold text-emerald-400">
+                    {t.rpcSettingsSaved}
+                  </span>
+                )}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Error */}
+      {scanError && (
+        <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
+          <span>{scanError}</span>
+        </div>
+      )}
+
+      {/* Summary & Bulk actions */}
+      {accounts.length > 0 && (
+        <>
+          <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm text-slate-300">
+              {t.foundSummaryPrefix}{' '}
+              <span className="font-mono font-bold text-white">{accounts.length}</span>{' '}
+              {t.foundSummaryMid}{' '}
+              <span className="font-mono font-bold text-amber-400">
+                {formatSol(totalLockedSol)} SOL
+              </span>{' '}
+              <span className="text-slate-400">
+                (€{(totalLockedSol * solPriceEur).toFixed(2)})
+              </span>{' '}
+              {t.foundSummarySuffix}.
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={onSelectEmptyOnly}
+                className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+              >
+                {t.selectEmpty}
+              </button>
+              <button
+                type="button"
+                onClick={onSelectAllUnprotected}
+                className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20"
+              >
+                {t.selectUnprotected}
+              </button>
+              <button
+                type="button"
+                onClick={onClearSelection}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-700"
+              >
+                {t.clearSelection}
+              </button>
+            </div>
+          </div>
+
+          {/* Non-zero burn warning */}
+          {hasNonZeroSelected && (
+            <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-xs leading-relaxed text-orange-200">
+              <Flame className="mt-0.5 h-4 w-4 shrink-0 text-orange-400" />
+              <div>
+                <div className="font-bold text-orange-300">{t.burnWarningTitle}</div>
+                <div className="mt-0.5">{t.burnWarningBody}</div>
+              </div>
+            </div>
+          )}
+
+          {/* Manual NFT safety hint */}
+          {hasNftAccounts && (
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-purple-500/30 bg-purple-950/20 px-3.5 py-2.5 text-xs text-purple-200">
+              <Image className="h-4 w-4 shrink-0 text-purple-400" />
+              <span>{extras.nftManualHint}</span>
+            </div>
+          )}
+
+          {/* Token list */}
+          <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-800">
+            <table className="w-full min-w-[540px] border-collapse text-left text-sm">
+              <thead className="bg-slate-900/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <tr>
+                  <th className="w-10 px-3 py-3"></th>
+                  <th className="px-3 py-3">{t.colToken}</th>
+                  <th className="px-3 py-3 text-right">{t.colBalance}</th>
+                  <th className="px-3 py-3 text-right">{t.colRent}</th>
+                  <th className="px-3 py-3 text-right">{t.colStatus}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80 bg-slate-950/40">
+                {accounts.map((acc) => {
+                  const checked = selectedAddresses.has(acc.address);
+                  const disabled = Boolean(acc.isFrozen);
+                  return (
+                    <tr
+                      key={acc.address}
+                      onClick={() => {
+                        if (!disabled) onToggleSelect(acc.address);
+                      }}
+                      className={`transition ${
+                        disabled
+                          ? 'cursor-not-allowed opacity-55'
+                          : checked
+                            ? 'cursor-pointer bg-amber-500/8 hover:bg-amber-500/12'
+                            : 'cursor-pointer hover:bg-slate-900/70'
+                      } ${acc.isProtected && !disabled ? 'opacity-75' : ''}`}
+                    >
+                      <td className="px-3 py-3">
+                        <input
+                          type="checkbox"
+                          checked={checked && !disabled}
+                          disabled={disabled}
+                          onChange={() => {}}
+                          className="h-4 w-4 cursor-pointer rounded border-slate-600 bg-slate-900 accent-amber-500 disabled:cursor-not-allowed"
+                        />
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2">
+                          <div
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                              acc.isFrozen
+                                ? 'bg-slate-700/40 text-slate-400'
+                                : acc.kind === 'nft'
+                                  ? 'bg-purple-500/15 text-purple-300'
+                                  : acc.kind === 'openorders'
+                                    ? 'bg-cyan-500/15 text-cyan-300'
+                                    : acc.isProtected
+                                      ? 'bg-sky-500/15 text-sky-300'
+                                      : acc.isEmpty
+                                        ? 'bg-emerald-500/15 text-emerald-300'
+                                        : 'bg-orange-500/15 text-orange-300'
+                            }`}
+                          >
+                            {acc.isFrozen ? (
+                              <Lock className="h-4 w-4" />
+                            ) : acc.kind === 'nft' ? (
+                              <Image className="h-4 w-4" />
+                            ) : acc.kind === 'openorders' ? (
+                              <Layers className="h-4 w-4" />
+                            ) : acc.isProtected ? (
+                              <Shield className="h-4 w-4" />
+                            ) : acc.isEmpty ? (
+                              <Trash2 className="h-4 w-4" />
+                            ) : (
+                              <Flame className="h-4 w-4" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 font-semibold text-white">
+                              <span>{acc.symbol ?? shortenAddress(acc.mint, 5)}</span>
+                              {acc.programId === 'token-2022' && (
+                                <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-purple-300">
+                                  {t.statusToken2022}
+                                </span>
+                              )}
+                            </div>
+                            <div
+                              className="notranslate flex items-center gap-1.5 font-mono text-[11px] text-slate-400"
+                              translate="no"
+                            >
+                              <span className="truncate max-w-[180px]">
+                                {acc.name ?? shortenAddress(acc.mint, 6)}
+                              </span>
+                              {!acc.isDemo && (
+                                <a
+                                  href={
+                                    acc.kind === 'openorders'
+                                      ? getSolscanAccountUrl(acc.address, network)
+                                      : getSolscanTokenUrl(acc.mint, network)
+                                  }
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center text-slate-500 hover:text-amber-300"
+                                  title="View on Solscan"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono text-xs text-slate-200">
+                        {acc.isEmpty
+                          ? '0'
+                          : acc.uiAmount.toLocaleString('en-US', {
+                              maximumFractionDigits: 4,
+                            })}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono text-xs font-semibold text-amber-300">
+                        {formatSol(acc.lamports, true)} SOL
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        {acc.isFrozen ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-300">
+                            <Lock className="h-3 w-3" />
+                            {t.statusFrozen}
+                          </span>
+                        ) : acc.kind === 'nft' ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-purple-500/35 bg-purple-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-purple-300">
+                            <Image className="h-3 w-3" />
+                            {extras.statusNftBurn}
+                          </span>
+                        ) : acc.kind === 'openorders' ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-300">
+                            <Layers className="h-3 w-3" />
+                            {extras.statusOpenOrders}
+                          </span>
+                        ) : acc.isProtected ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300">
+                            <Shield className="h-3 w-3" />
+                            {t.statusProtected}
+                          </span>
+                        ) : acc.isEmpty ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                            {t.statusEmpty}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-orange-300">
+                            {t.statusBurnClose}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {/* Empty state */}
+      {!isScanning && accounts.length === 0 && scannedAddress && !scanError && (
+        <div className="mt-5 rounded-2xl border border-dashed border-slate-700 bg-slate-950/40 px-4 py-10 text-center text-sm text-slate-400">
+          {t.noTokensFound}
+        </div>
+      )}
+    </div>
+  );
+}

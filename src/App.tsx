@@ -1,0 +1,988 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ConnectionProvider,
+  WalletProvider,
+  useConnection,
+  useWallet,
+} from '@solana/wallet-adapter-react';
+import {
+  WalletModalProvider,
+  useWalletModal,
+} from '@solana/wallet-adapter-react-ui';
+import { PublicKey, LAMPORTS_PER_SOL, Transaction } from '@solana/web3.js';
+import {
+  CUSTOM_RPC_STORAGE_KEY,
+  DEFAULT_SOL_PRICE_EUR,
+  MAX_ACCOUNTS_PER_TX,
+  REFERRER_STORAGE_KEY,
+  TREASURY_ADDRESS,
+  eurToSolarWatts,
+  getProjectStage,
+  getRpcEndpoint,
+  type NetworkId,
+} from './config';
+import {
+  detectInitialLanguage,
+  getTranslations,
+  saveLanguage,
+  type Lang,
+} from './i18n';
+import {
+  DEMO_TOKENS,
+  buildSweepTransactions,
+  computeReferralLamports,
+  confirmTransactionHttp,
+  fetchOnChainTreasurySweeps,
+  fetchSolPriceEur,
+  getTreasuryBalanceSol,
+  isValidSolanaAddress,
+  scanWalletTokens,
+  sendAndConfirmTransactionHttp,
+  shortenAddress,
+  simulateSweepTransaction,
+  type ScannedTokenAccount,
+} from './lib/solana';
+import { chunkSweepAccounts } from './lib/solanaExtensions';
+import {
+  addLeaderboardEntry,
+  loadLeaderboard,
+  loadProfile,
+  mergeOnChainEntries,
+  normalizeSocialHandle,
+  saveProfile,
+  type LeaderboardEntry,
+  type UserProfile,
+} from './lib/profile';
+import { Header, type AppPage } from './components/Header';
+import { VisionRoadmapPage } from './components/VisionRoadmapPage';
+import { DirectDonationsCard } from './components/DirectDonationsCard';
+import { getVisionTranslations } from './locales/vision';
+import { getDonationsTranslations } from './locales/donations';
+import {
+  fetchMultiChainTreasuryBalances,
+  type MultiChainBalances,
+} from './lib/multichain';
+import { TreasuryProgress } from './components/TreasuryProgress';
+import { WalletScanner } from './components/WalletScanner';
+import {
+  SplitAndSweepPanel,
+  type GaslessStatus,
+} from './components/SplitAndSweepPanel';
+import { SupporterProfileCard } from './components/SupporterProfileCard';
+import { ReferralCard } from './components/ReferralCard';
+import { Leaderboard } from './components/Leaderboard';
+import { DevnetLab } from './components/DevnetLab';
+import { HowItWorks } from './components/HowItWorks';
+import { ShareCardModal, type SweepResult } from './components/ShareCardModal';
+import { ReferralShareModal } from './components/ReferralShareModal';
+
+function SolarSweepApp({
+  lang,
+  onChangeLang,
+  network,
+  onChangeNetwork,
+  customMainnetRpc,
+  onSaveCustomMainnetRpc,
+}: {
+  lang: Lang;
+  onChangeLang: (lang: Lang) => void;
+  network: NetworkId;
+  onChangeNetwork: (net: NetworkId) => void;
+  customMainnetRpc: string;
+  onSaveCustomMainnetRpc: (url: string) => void;
+}) {
+  const t = getTranslations(lang);
+  const visionText = getVisionTranslations(lang);
+  const donationsText = getDonationsTranslations(lang);
+  const [multiChainBalances, setMultiChainBalances] =
+    useState<MultiChainBalances | null>(null);
+
+  useEffect(() => {
+    if (network !== 'mainnet') {
+      return;
+    }
+    let cancelled = false;
+    fetchMultiChainTreasuryBalances().then((res) => {
+      if (!cancelled) setMultiChainBalances(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [network]);
+
+  const extraTreasuryEur =
+    network === 'mainnet' ? (multiChainBalances?.totalExtraEur ?? 0) : 0;
+
+  const handleJumpToDonations = useCallback(() => {
+    const el = document.getElementById('direct-donations');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
+  const [activePage, setActivePage] = useState<AppPage>(() => {
+    if (typeof window === 'undefined') return 'sweep';
+    const params = new URLSearchParams(window.location.search);
+    if (window.location.hash === '#vision' || params.get('page') === 'vision') {
+      return 'vision';
+    }
+    return 'sweep';
+  });
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setActivePage(window.location.hash === '#vision' ? 'vision' : 'sweep');
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const handleNavigate = useCallback((page: AppPage) => {
+    setActivePage(page);
+    if (typeof window !== 'undefined') {
+      const nextUrl =
+        page === 'vision'
+          ? `${window.location.pathname}${window.location.search}#vision`
+          : `${window.location.pathname}${window.location.search}`;
+      window.history.replaceState(null, '', nextUrl);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+  const { connection } = useConnection();
+  const { publicKey, sendTransaction, signTransaction } = useWallet();
+  const { setVisible: setWalletModalVisible } = useWalletModal();
+
+  const [solPriceEur, setSolPriceEur] = useState(DEFAULT_SOL_PRICE_EUR);
+  const [treasuryBalanceSol, setTreasuryBalanceSol] = useState(0);
+  const [demoBonusSol, setDemoBonusSol] = useState(0);
+  const projectStage = getProjectStage(
+    (treasuryBalanceSol + demoBonusSol) * solPriceEur + extraTreasuryEur
+  );
+
+  const [addressInput, setAddressInput] = useState('');
+  const [scannedAddress, setScannedAddress] = useState<string | null>(null);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<ScannedTokenAccount[]>([]);
+  const [selectedAddresses, setSelectedAddresses] = useState<Set<string>>(new Set());
+
+  const [splitPercent, setSplitPercent] = useState(25);
+  const [isSweeping, setIsSweeping] = useState(false);
+  const [txSignatures, setTxSignatures] = useState<string[]>([]);
+  const [sweepError, setSweepError] = useState<string | null>(null);
+  const [shareResult, setShareResult] = useState<SweepResult | null>(null);
+  const [shareProfileOverride, setShareProfileOverride] =
+    useState<UserProfile | null>(null);
+  const [referralModalData, setReferralModalData] = useState<{
+    link: string;
+    address: string;
+  } | null>(null);
+
+  const [profile, setProfile] = useState<UserProfile>(() => loadProfile());
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(() =>
+    loadLeaderboard()
+  );
+  const [referrerAddress, setReferrerAddress] = useState<string>(() => {
+    try {
+      const urlRef = new URLSearchParams(window.location.search).get('ref')?.trim();
+      if (urlRef && isValidSolanaAddress(urlRef)) {
+        localStorage.setItem(REFERRER_STORAGE_KEY, urlRef);
+        return urlRef;
+      }
+      return localStorage.getItem(REFERRER_STORAGE_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
+
+  const handleChangeReferrer = useCallback((addr: string) => {
+    const trimmed = addr.trim();
+    setReferrerAddress(trimmed);
+    try {
+      if (trimmed && isValidSolanaAddress(trimmed)) {
+        localStorage.setItem(REFERRER_STORAGE_KEY, trimmed);
+      } else if (!trimmed) {
+        localStorage.removeItem(REFERRER_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+  const [isSyncingOnChain, setIsSyncingOnChain] = useState(false);
+
+  const syncOnChainLeaderboard = useCallback(async () => {
+    if (network !== 'mainnet') return;
+    setIsSyncingOnChain(true);
+    try {
+      const chainEntries = await fetchOnChainTreasurySweeps(
+        connection,
+        TREASURY_ADDRESS,
+        solPriceEur,
+        25
+      );
+      if (chainEntries.length > 0) {
+        setLeaderboard((prev) => mergeOnChainEntries(prev, chainEntries));
+      }
+    } finally {
+      setIsSyncingOnChain(false);
+    }
+  }, [connection, network, solPriceEur]);
+
+  useEffect(() => {
+    syncOnChainLeaderboard();
+  }, [syncOnChainLeaderboard]);
+
+  const handleOpenCertificate = (entry: LeaderboardEntry) => {
+    const solarSol = entry.solarSol ?? entry.totalSol;
+    const totalSol = entry.totalSol > 0 ? entry.totalSol : solarSol;
+    const userSol = Math.max(0, totalSol - solarSol);
+    const splitPct =
+      entry.splitPercent ??
+      (totalSol > 0 ? Math.round((solarSol / totalSol) * 100) : 100);
+
+    // Use the entry's saved identity if customized; otherwise fall back to user's current profile inputs
+    const hasCustomEntryName =
+      entry.username && !entry.username.includes('...');
+    setShareProfileOverride({
+      username: hasCustomEntryName
+        ? entry.username
+        : profile.username.trim() || entry.username,
+      xHandle: entry.xHandle || profile.xHandle || '',
+      tiktokHandle: entry.tiktokHandle || profile.tiktokHandle || '',
+      instagramHandle: entry.instagramHandle || profile.instagramHandle || '',
+    });
+
+    setShareResult({
+      accountsCount: entry.accountsSwept,
+      totalSol,
+      userSol,
+      solarSol,
+      wattsFunded: entry.wattsFunded,
+      splitPercent: splitPct,
+      isDemo: Boolean(entry.isDemo),
+      txSignatures: entry.txSignatures ?? [],
+    });
+  };
+  const [relayerStatus, setRelayerStatus] = useState<GaslessStatus | null>(null);
+  const [sweepStatusText, setSweepStatusText] = useState<string | null>(null);
+  const [connectedBalanceLamports, setConnectedBalanceLamports] = useState(0);
+  const [includeLeftoverSol, setIncludeLeftoverSol] = useState(false);
+
+  const refreshConnectedBalance = useCallback(async () => {
+    if (!publicKey) {
+      setConnectedBalanceLamports(0);
+      return;
+    }
+    try {
+      const lamports = await connection.getBalance(publicKey, 'confirmed');
+      setConnectedBalanceLamports(lamports);
+    } catch {
+      setConnectedBalanceLamports(0);
+    }
+  }, [connection, publicKey]);
+
+  useEffect(() => {
+    setIncludeLeftoverSol(false);
+    refreshConnectedBalance();
+  }, [refreshConnectedBalance]);
+
+  const refreshRelayerStatus = useCallback(async () => {
+    if (network !== 'mainnet') {
+      setRelayerStatus(null);
+      return;
+    }
+    try {
+      const res = await fetch('/api/gasless-sweep');
+      if (!res.ok) return;
+      const data = (await res.json()) as GaslessStatus;
+      setRelayerStatus(data);
+    } catch {
+      // ignore status check errors
+    }
+  }, [network]);
+
+  useEffect(() => {
+    refreshRelayerStatus();
+  }, [refreshRelayerStatus]);
+
+  const handleChangeProfile = (next: UserProfile) => {
+    setProfile(next);
+    saveProfile(next);
+  };
+
+  const recordLeaderboardEntry = (params: {
+    wattsFunded: number;
+    accountsSwept: number;
+    totalSol: number;
+    walletAddress: string;
+    isDemo: boolean;
+  }) => {
+    const cleanName =
+      profile.username.trim() ||
+      (params.isDemo ? 'DemoSupporter' : shortenAddress(params.walletAddress, 4));
+    const entry: LeaderboardEntry = {
+      id: `sweep-${Date.now()}`,
+      username: cleanName,
+      walletShort: params.isDemo
+        ? 'Demo...Wa11'
+        : shortenAddress(params.walletAddress, 4),
+      wattsFunded: params.wattsFunded,
+      accountsSwept: params.accountsSwept,
+      totalSol: params.totalSol,
+      xHandle: normalizeSocialHandle(profile.xHandle) || undefined,
+      tiktokHandle: normalizeSocialHandle(profile.tiktokHandle) || undefined,
+      instagramHandle:
+        normalizeSocialHandle(profile.instagramHandle) || undefined,
+      isDemo: params.isDemo,
+      timestamp: Date.now(),
+    };
+    setLeaderboard((prev) => addLeaderboardEntry(prev, entry));
+  };
+
+  const refreshTreasury = useCallback(async () => {
+    const bal = await getTreasuryBalanceSol(connection, TREASURY_ADDRESS);
+    setTreasuryBalanceSol(bal);
+  }, [connection]);
+
+  useEffect(() => {
+    refreshTreasury();
+    fetchSolPriceEur(DEFAULT_SOL_PRICE_EUR).then(setSolPriceEur);
+  }, [refreshTreasury]);
+
+  const handleScan = useCallback(
+    async (overrideAddress?: string) => {
+      const target = (overrideAddress ?? addressInput).trim();
+      setScanError(null);
+      setSweepError(null);
+      setTxSignatures([]);
+
+      if (!target || !isValidSolanaAddress(target)) {
+        setScanError(t.invalidAddressError);
+        return;
+      }
+
+      setIsDemoMode(false);
+      setIsScanning(true);
+      setScannedAddress(target);
+      if (overrideAddress) setAddressInput(overrideAddress);
+
+      try {
+        const found = await scanWalletTokens(connection, target);
+        setAccounts(found);
+        // Safe default: auto-select empty accounts only (exclude frozen/uncloseable)
+        const emptySet = new Set(
+          found
+            .filter((a) => a.isEmpty && !a.isProtected && !a.isFrozen)
+            .map((a) => a.address)
+        );
+        setSelectedAddresses(emptySet);
+      } catch (err) {
+        console.error(err);
+        const detail =
+          err instanceof Error && err.message
+            ? ` (${err.message.slice(0, 140)})`
+            : '';
+        setScanError(`${t.scanError}${detail}`);
+        setAccounts([]);
+        setSelectedAddresses(new Set());
+      } finally {
+        setIsScanning(false);
+      }
+    },
+    [addressInput, connection, t.invalidAddressError, t.scanError]
+  );
+
+  // Auto-scan when a real wallet connects
+  useEffect(() => {
+    if (publicKey) {
+      const addr = publicKey.toBase58();
+      handleScan(addr);
+    }
+    // Only trigger when connected publicKey identity or network changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [publicKey?.toBase58(), network]);
+
+  const handleLoadDemo = () => {
+    setIsDemoMode(true);
+    setScanError(null);
+    setSweepError(null);
+    setTxSignatures([]);
+    setScannedAddress('DemoWallet');
+    setAddressInput('');
+    setAccounts(DEMO_TOKENS);
+    // Select all unprotected dead tokens & empty OpenOrders in demo mode (keep NFTs manual opt-in)
+    setSelectedAddresses(
+      new Set(
+        DEMO_TOKENS.filter((a) => !a.isProtected && a.kind !== 'nft').map(
+          (a) => a.address
+        )
+      )
+    );
+  };
+
+  const handleToggleSelect = (address: string) => {
+    const target = accounts.find((a) => a.address === address);
+    if (target?.isFrozen) return;
+    setSelectedAddresses((prev) => {
+      const next = new Set(prev);
+      if (next.has(address)) next.delete(address);
+      else next.add(address);
+      return next;
+    });
+  };
+
+  const handleSelectEmptyOnly = () => {
+    setSelectedAddresses(
+      new Set(
+        accounts
+          .filter((a) => a.isEmpty && !a.isProtected && !a.isFrozen)
+          .map((a) => a.address)
+      )
+    );
+  };
+
+  const handleSelectAllUnprotected = () => {
+    setSelectedAddresses(
+      new Set(
+        accounts
+          .filter((a) => !a.isProtected && !a.isFrozen && a.kind !== 'nft')
+          .map((a) => a.address)
+      )
+    );
+  };
+
+  const handleClearSelection = () => {
+    setSelectedAddresses(new Set());
+  };
+
+  const selectedAccounts = useMemo(
+    () => accounts.filter((a) => selectedAddresses.has(a.address)),
+    [accounts, selectedAddresses]
+  );
+
+  // Compute safe optional leftover native SOL dust (<= 0.05 SOL only, unchecked by default)
+  const sweepableLeftoverLamports = useMemo(() => {
+    if (isDemoMode || !publicKey) return 0;
+    if (connectedBalanceLamports <= 0 || connectedBalanceLamports > 50_000_000) {
+      return 0;
+    }
+    if (network === 'mainnet' && relayerStatus?.ready && splitPercent === 100) {
+      return connectedBalanceLamports;
+    }
+    return Math.max(0, connectedBalanceLamports - 950_000);
+  }, [
+    isDemoMode,
+    publicKey,
+    connectedBalanceLamports,
+    network,
+    relayerStatus?.ready,
+    splitPercent,
+  ]);
+
+  // Validated non-self, non-treasury referrer address
+  const effectiveReferrer = useMemo(() => {
+    const trimmed = referrerAddress.trim();
+    if (!trimmed || !isValidSolanaAddress(trimmed)) return null;
+    if (publicKey && trimmed === publicKey.toBase58()) return null;
+    if (trimmed === TREASURY_ADDRESS) return null;
+    return trimmed;
+  }, [referrerAddress, publicKey]);
+
+  const previewReferralLamports = useMemo(() => {
+    if (!effectiveReferrer || selectedAccounts.length === 0) return 0;
+    const totalLamports = selectedAccounts.reduce((sum, a) => sum + a.lamports, 0);
+    const baseSolarLamports = Math.floor((totalLamports * splitPercent) / 100);
+    const extraLamports =
+      !isDemoMode && includeLeftoverSol && sweepableLeftoverLamports > 0
+        ? sweepableLeftoverLamports
+        : 0;
+    return computeReferralLamports(baseSolarLamports + extraLamports, solPriceEur);
+  }, [
+    effectiveReferrer,
+    selectedAccounts,
+    splitPercent,
+    isDemoMode,
+    includeLeftoverSol,
+    sweepableLeftoverLamports,
+    solPriceEur,
+  ]);
+
+  const handleSweep = async () => {
+    if (selectedAccounts.length === 0) return;
+    setSweepError(null);
+    setTxSignatures([]);
+
+    const totalLamports = selectedAccounts.reduce((sum, a) => sum + a.lamports, 0);
+    const totalSol = totalLamports / LAMPORTS_PER_SOL;
+    const baseSolarLamports = Math.floor((totalLamports * splitPercent) / 100);
+    const extraSolarLamports =
+      !isDemoMode && includeLeftoverSol && sweepableLeftoverLamports > 0
+        ? sweepableLeftoverLamports
+        : 0;
+    const solarLamports = baseSolarLamports + extraSolarLamports;
+    const solarSol = solarLamports / LAMPORTS_PER_SOL;
+    const userSol = (totalLamports - baseSolarLamports) / LAMPORTS_PER_SOL;
+    const wattsFunded = eurToSolarWatts(solarSol * solPriceEur);
+
+    // Demo Mode simulation (does not add fake entries to the real leaderboard)
+    if (isDemoMode) {
+      setIsSweeping(true);
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      setIsSweeping(false);
+      setDemoBonusSol((prev) => prev + solarSol);
+      setShareResult({
+        accountsCount: selectedAccounts.length,
+        totalSol,
+        userSol,
+        solarSol,
+        wattsFunded,
+        splitPercent,
+        isDemo: true,
+        txSignatures: [],
+      });
+      return;
+    }
+
+    // Real on-chain execution (Devnet or Mainnet)
+    if (!publicKey) {
+      setWalletModalVisible(true);
+      return;
+    }
+
+    setIsSweeping(true);
+    setSweepStatusText(t.ctaSweeping);
+    const confirmedSigs: string[] = [];
+
+    try {
+      // Check native SOL balance upfront for gas fee
+      const nativeBalanceLamports = await connection.getBalance(
+        publicKey,
+        'confirmed'
+      );
+
+      const useGaslessFlow =
+        network === 'mainnet' &&
+        (nativeBalanceLamports < 20_000 ||
+          (extraSolarLamports > 0 &&
+            Boolean(relayerStatus?.ready) &&
+            splitPercent === 100 &&
+            nativeBalanceLamports <= 50_000_000));
+
+      if (useGaslessFlow) {
+        if (!signTransaction) {
+          setSweepError(t.gaslessSignRequiredError);
+          return;
+        }
+
+        const gaslessChunks = chunkSweepAccounts(
+          selectedAccounts,
+          MAX_ACCOUNTS_PER_TX
+        );
+        for (let i = 0; i < gaslessChunks.length; i++) {
+          const chunk = gaslessChunks[i];
+          setSweepStatusText(t.sweepStagePreparing);
+          const resp = await fetch('/api/gasless-sweep', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              owner: publicKey.toBase58(),
+              accountAddresses: chunk.map((a) => a.address),
+              splitPercent,
+              includeLeftoverSol: i === 0 && extraSolarLamports > 0,
+              referrerAddress:
+                i === 0 && effectiveReferrer ? effectiveReferrer : undefined,
+            }),
+          });
+          const data = (await resp.json()) as {
+            ok?: boolean;
+            error?: string;
+            errorCode?: string;
+            relayerAddress?: string;
+            transactionBase64?: string;
+            lastValidBlockHeight?: number;
+          };
+
+          if (!resp.ok || !data.ok || !data.transactionBase64) {
+            if (
+              data.errorCode === 'RELAYER_UNFUNDED' ||
+              data.errorCode === 'RELAYER_DISABLED'
+            ) {
+              const curSol = (nativeBalanceLamports / LAMPORTS_PER_SOL).toFixed(5);
+              setSweepError(`${t.insufficientGasError} (${curSol} SOL)`);
+            } else {
+              setSweepError(data.error || 'Gasless relayer failed');
+            }
+            return;
+          }
+
+          const binary = atob(data.transactionBase64);
+          const bytes = new Uint8Array(binary.length);
+          for (let j = 0; j < binary.length; j++) {
+            bytes[j] = binary.charCodeAt(j);
+          }
+          const partiallySignedTx = Transaction.from(bytes);
+
+          // User adds the second signature (owner authority); relayer's feePayer signature is already attached
+          setSweepStatusText(t.sweepStageSigning);
+          const fullySignedTx = await signTransaction(partiallySignedTx);
+          setSweepStatusText(t.sweepStageConfirming);
+          const rawTx = fullySignedTx.serialize();
+          const sig = await connection.sendRawTransaction(rawTx, {
+            skipPreflight: false,
+            preflightCommitment: 'confirmed',
+            maxRetries: 0,
+          });
+          await confirmTransactionHttp(
+            connection,
+            sig,
+            data.lastValidBlockHeight ?? 0,
+            60_000,
+            rawTx
+          );
+          confirmedSigs.push(sig);
+        }
+
+        await refreshRelayerStatus();
+      } else {
+        if (nativeBalanceLamports < 15_000) {
+          const curSol = (nativeBalanceLamports / LAMPORTS_PER_SOL).toFixed(5);
+          setSweepError(`${t.insufficientGasError} (${curSol} SOL)`);
+          return;
+        }
+
+        const treasuryPk = new PublicKey(TREASURY_ADDRESS);
+        const { blockhash, lastValidBlockHeight } =
+          await connection.getLatestBlockhash('confirmed');
+
+        // On Mainnet, `/api/solana-mainnet` is backed by a dedicated staked RPC (Helius),
+        // so sign locally and broadcast raw TX directly with tight CU budget + rebroadcasting.
+        const useDirectRpcBroadcast = network === 'mainnet';
+
+        // Check referrer rent-exemption before adding a referral micro-transfer
+        let validReferrerPk: PublicKey | undefined;
+        let validReferralLamports = 0;
+        if (effectiveReferrer) {
+          try {
+            const candidatePk = new PublicKey(effectiveReferrer);
+            const candidateLamports = computeReferralLamports(
+              solarLamports,
+              solPriceEur
+            );
+            if (candidateLamports > 0 && solarLamports > candidateLamports) {
+              const refBal = await connection.getBalance(candidatePk, 'confirmed');
+              if (refBal > 0 || candidateLamports >= 890_880) {
+                validReferrerPk = candidatePk;
+                validReferralLamports = candidateLamports;
+              }
+            }
+          } catch {
+            // Skip invalid referrer silently
+          }
+        }
+
+        const txs = buildSweepTransactions({
+          owner: publicKey,
+          accounts: selectedAccounts,
+          splitPercent,
+          treasury: treasuryPk,
+          blockhash,
+          includeComputeBudget: useDirectRpcBroadcast,
+          extraSolarLamports,
+          referrer: validReferrerPk,
+          referralLamports: validReferralLamports,
+        });
+
+        // Fast pre-flight simulation to catch frozen/fee-locked accounts immediately
+        for (const tx of txs) {
+          const simErr = await simulateSweepTransaction(connection, tx);
+          if (simErr) {
+            setSweepError(`${t.simulationFailedPrefix} ${simErr}`);
+            return;
+          }
+        }
+
+        for (const tx of txs) {
+          setSweepStatusText(t.sweepStageConfirming);
+          const sig = await sendAndConfirmTransactionHttp({
+            connection,
+            tx,
+            lastValidBlockHeight,
+            signTransaction,
+            sendTransaction,
+            useCustomRpcBroadcast: useDirectRpcBroadcast,
+          });
+          confirmedSigs.push(sig);
+        }
+      }
+
+      setTxSignatures(confirmedSigs);
+      recordLeaderboardEntry({
+        wattsFunded,
+        accountsSwept: selectedAccounts.length,
+        totalSol,
+        walletAddress: publicKey.toBase58(),
+        isDemo: false,
+      });
+      setShareResult({
+        accountsCount: selectedAccounts.length,
+        totalSol,
+        userSol,
+        solarSol,
+        wattsFunded,
+        splitPercent,
+        isDemo: false,
+        txSignatures: confirmedSigs,
+      });
+
+      // Refresh balances & remaining token accounts
+      setIncludeLeftoverSol(false);
+      await Promise.all([
+        refreshTreasury(),
+        refreshConnectedBalance(),
+        handleScan(publicKey.toBase58()),
+        syncOnChainLeaderboard(),
+      ]);
+    } catch (err) {
+      console.error(err);
+      setSweepError(err instanceof Error ? err.message : 'Transaction rejected');
+    } finally {
+      setIsSweeping(false);
+      setSweepStatusText(null);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header
+        t={t}
+        lang={lang}
+        onChangeLang={onChangeLang}
+        network={network}
+        onChangeNetwork={onChangeNetwork}
+        activePage={activePage}
+        onNavigate={handleNavigate}
+      />
+
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        {activePage === 'vision' ? (
+          <VisionRoadmapPage
+            t={t}
+            lang={lang}
+            network={network}
+            treasuryBalanceSol={treasuryBalanceSol}
+            demoBonusSol={demoBonusSol}
+            solPriceEur={solPriceEur}
+            extraTreasuryEur={extraTreasuryEur}
+            multiChain={network === 'mainnet' ? multiChainBalances : null}
+            onNavigateSweep={() => handleNavigate('sweep')}
+          />
+        ) : (
+          <>
+            <TreasuryProgress
+              t={t}
+              network={network}
+              treasuryBalanceSol={treasuryBalanceSol}
+              demoBonusSol={demoBonusSol}
+              solPriceEur={solPriceEur}
+              extraTreasuryEur={extraTreasuryEur}
+              visionCtaLabel={visionText.heroLinkCta}
+              onOpenVision={() => handleNavigate('vision')}
+              quickDonationsLabel={donationsText.quickJumpBtn}
+              onJumpToDonations={handleJumpToDonations}
+            />
+
+        {network === 'devnet' && (
+          <DevnetLab
+            t={t}
+            onTokensCreated={() => {
+              if (publicKey) handleScan(publicKey.toBase58());
+            }}
+          />
+        )}
+
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+          <div className="lg:col-span-8">
+            <WalletScanner
+              t={t}
+              lang={lang}
+              network={network}
+              addressInput={addressInput}
+              onAddressInputChange={setAddressInput}
+              onScan={handleScan}
+              onLoadDemo={handleLoadDemo}
+              isScanning={isScanning}
+              scanError={scanError}
+              accounts={accounts}
+              selectedAddresses={selectedAddresses}
+              onToggleSelect={handleToggleSelect}
+              onSelectEmptyOnly={handleSelectEmptyOnly}
+              onSelectAllUnprotected={handleSelectAllUnprotected}
+              onClearSelection={handleClearSelection}
+              isDemoMode={isDemoMode}
+              scannedAddress={scannedAddress}
+              connectedAddress={publicKey?.toBase58() ?? null}
+              solPriceEur={solPriceEur}
+              customMainnetRpc={customMainnetRpc}
+              onSaveCustomMainnetRpc={onSaveCustomMainnetRpc}
+            />
+          </div>
+
+          <div className="lg:col-span-4 space-y-5">
+            <SupporterProfileCard
+              t={t}
+              profile={profile}
+              onChangeProfile={handleChangeProfile}
+            />
+            <ReferralCard
+              t={t}
+              connectedAddress={publicKey?.toBase58() ?? null}
+              referrerAddress={referrerAddress}
+              onChangeReferrer={handleChangeReferrer}
+              onOpenReferralCard={(link, address) =>
+                setReferralModalData({ link, address })
+              }
+            />
+            <SplitAndSweepPanel
+              t={t}
+              lang={lang}
+              projectStage={projectStage}
+              network={network}
+              selectedAccounts={selectedAccounts}
+              splitPercent={splitPercent}
+              onChangeSplitPercent={setSplitPercent}
+              solPriceEur={solPriceEur}
+              isDemoMode={isDemoMode}
+              connectedAddress={publicKey?.toBase58() ?? null}
+              scannedAddress={scannedAddress}
+              isSweeping={isSweeping}
+              txSignatures={txSignatures}
+              sweepError={sweepError}
+              onSweep={handleSweep}
+              onRequestConnect={() => setWalletModalVisible(true)}
+              relayerStatus={relayerStatus}
+              sweepStatusText={sweepStatusText}
+              sweepableLeftoverLamports={sweepableLeftoverLamports}
+              includeLeftoverSol={includeLeftoverSol}
+              onToggleLeftoverSol={setIncludeLeftoverSol}
+              effectiveReferrer={effectiveReferrer}
+              referralLamports={previewReferralLamports}
+            />
+          </div>
+        </div>
+
+        <Leaderboard
+          t={t}
+          lang={lang}
+          solPriceEur={solPriceEur}
+          projectStage={projectStage}
+          entries={leaderboard}
+          currentProfile={profile}
+          connectedWalletShort={
+            publicKey ? shortenAddress(publicKey.toBase58(), 4) : null
+          }
+          onOpenCertificate={handleOpenCertificate}
+          onSyncOnChain={network === 'mainnet' ? syncOnChainLeaderboard : undefined}
+          isSyncingOnChain={isSyncingOnChain}
+        />
+
+            <DirectDonationsCard
+          lang={lang}
+          network={network}
+          treasuryBalanceSol={treasuryBalanceSol}
+          multiChain={network === 'mainnet' ? multiChainBalances : null}
+        />
+
+        <HowItWorks t={t} />
+          </>
+        )}
+      </main>
+
+      <footer className="border-t border-slate-800/80 px-4 py-6 text-center text-xs text-slate-500">
+        {t.footerNote}
+      </footer>
+
+      {shareResult && (
+        <ShareCardModal
+          t={t}
+          lang={lang}
+          solPriceEur={solPriceEur}
+          projectStage={projectStage}
+          network={network}
+          result={shareResult}
+          profile={shareProfileOverride ?? profile}
+          onClose={() => {
+            setShareResult(null);
+            setShareProfileOverride(null);
+          }}
+        />
+      )}
+
+      {referralModalData && (
+        <ReferralShareModal
+          t={t}
+          referralLink={referralModalData.link}
+          referralAddress={referralModalData.address}
+          profile={profile}
+          onClose={() => setReferralModalData(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  const [lang, setLang] = useState<Lang>(() => detectInitialLanguage());
+  const [network, setNetwork] = useState<NetworkId>('devnet');
+
+  const handleChangeLang = useCallback((nextLang: Lang) => {
+    setLang(nextLang);
+    saveLanguage(nextLang);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [lang]);
+  const [customMainnetRpc, setCustomMainnetRpc] = useState<string>(() => {
+    try {
+      return localStorage.getItem(CUSTOM_RPC_STORAGE_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
+
+  const handleSaveCustomMainnetRpc = useCallback((url: string) => {
+    const trimmed = url.trim();
+    setCustomMainnetRpc(trimmed);
+    try {
+      if (trimmed) localStorage.setItem(CUSTOM_RPC_STORAGE_KEY, trimmed);
+      else localStorage.removeItem(CUSTOM_RPC_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const endpoint = useMemo(
+    () => getRpcEndpoint(network, customMainnetRpc),
+    [network, customMainnetRpc]
+  );
+  // Empty wallets array allows Wallet Standard wallets (Phantom, Solflare, Backpack, OKX) to auto-register cleanly
+  const wallets = useMemo(() => [], []);
+
+  return (
+    <ConnectionProvider key={endpoint} endpoint={endpoint}>
+      <WalletProvider wallets={wallets} autoConnect>
+        <WalletModalProvider>
+          <SolarSweepApp
+            lang={lang}
+            onChangeLang={handleChangeLang}
+            network={network}
+            onChangeNetwork={setNetwork}
+            customMainnetRpc={customMainnetRpc}
+            onSaveCustomMainnetRpc={handleSaveCustomMainnetRpc}
+          />
+        </WalletModalProvider>
+      </WalletProvider>
+    </ConnectionProvider>
+  );
+}

@@ -1,0 +1,17 @@
+node_modules
+dist
+.vercel
+*.log
+
+# Private environment & secrets (NEVER commit!)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*keypair*.json
+*secret*.json
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

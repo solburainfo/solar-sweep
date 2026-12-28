@@ -1,0 +1,461 @@
+import {
+  Zap,
+  ShieldCheck,
+  Loader2,
+  ExternalLink,
+  CheckCircle2,
+  AlertCircle,
+  Wallet,
+  Sparkles,
+} from 'lucide-react';
+import { LAMPORTS_PER_SOL } from '@solana/web3.js';
+import {
+  MAX_ACCOUNTS_PER_TX,
+  eurToSolarWatts,
+  getSolscanTxUrl,
+  type NetworkId,
+  type ProjectStage,
+} from '../config';
+import type { Lang, TranslationDict } from '../i18n';
+import { getExtrasTranslations } from '../locales/extras';
+import { formatSol, type ScannedTokenAccount } from '../lib/solana';
+import { chunkSweepAccounts } from '../lib/solanaExtensions';
+
+export interface GaslessStatus {
+  enabled: boolean;
+  ready: boolean;
+  relayerAddress: string | null;
+  relayerBalanceSol: number;
+}
+
+interface SplitAndSweepPanelProps {
+  t: TranslationDict;
+  lang: Lang;
+  projectStage: ProjectStage;
+  network: NetworkId;
+  selectedAccounts: ScannedTokenAccount[];
+  splitPercent: number;
+  onChangeSplitPercent: (pct: number) => void;
+  solPriceEur: number;
+  isDemoMode: boolean;
+  connectedAddress: string | null;
+  scannedAddress: string | null;
+  isSweeping: boolean;
+  txSignatures: string[];
+  sweepError: string | null;
+  onSweep: () => void;
+  onRequestConnect: () => void;
+  relayerStatus?: GaslessStatus | null;
+  sweepStatusText?: string | null;
+  sweepableLeftoverLamports?: number;
+  includeLeftoverSol?: boolean;
+  onToggleLeftoverSol?: (checked: boolean) => void;
+  effectiveReferrer?: string | null;
+  referralLamports?: number;
+}
+
+export function SplitAndSweepPanel({
+  t,
+  lang,
+  projectStage,
+  network,
+  selectedAccounts,
+  splitPercent,
+  onChangeSplitPercent,
+  solPriceEur,
+  isDemoMode,
+  connectedAddress,
+  scannedAddress,
+  isSweeping,
+  txSignatures,
+  sweepError,
+  onSweep,
+  onRequestConnect,
+  relayerStatus,
+  sweepStatusText,
+  sweepableLeftoverLamports = 0,
+  includeLeftoverSol = false,
+  onToggleLeftoverSol,
+  effectiveReferrer = null,
+  referralLamports = 0,
+}: SplitAndSweepPanelProps) {
+  const totalLamports = selectedAccounts.reduce((sum, a) => sum + a.lamports, 0);
+  const totalSol = totalLamports / LAMPORTS_PER_SOL;
+  const baseSolarLamports = Math.floor((totalLamports * splitPercent) / 100);
+  const userLamports = totalLamports - baseSolarLamports;
+  const extraSolarLamports =
+    includeLeftoverSol && sweepableLeftoverLamports > 0
+      ? sweepableLeftoverLamports
+      : 0;
+  const solarLamports = baseSolarLamports + extraSolarLamports;
+  const appliedReferralLamports =
+    effectiveReferrer && referralLamports > 0 ? referralLamports : 0;
+  const netSolarLamports = Math.max(0, solarLamports - appliedReferralLamports);
+  const solarSol = netSolarLamports / LAMPORTS_PER_SOL;
+  const referralSol = appliedReferralLamports / LAMPORTS_PER_SOL;
+  const referralEur = referralSol * solPriceEur;
+  const userSol = userLamports / LAMPORTS_PER_SOL;
+  const solarEur = solarSol * solPriceEur;
+  const userEur = userSol * solPriceEur;
+  const extras = getExtrasTranslations(lang);
+  const wattsFunded = eurToSolarWatts(solarEur); // 1 W ≈ 1.40 € for 50 kW / €70,000 target
+  const txCount = chunkSweepAccounts(selectedAccounts, MAX_ACCOUNTS_PER_TX).length;
+  const hasBurnInstructions = selectedAccounts.some(
+    (a) => !a.isEmpty && a.kind !== 'nft' && a.kind !== 'openorders'
+  );
+  const hasNftSelected = selectedAccounts.some((a) => a.kind === 'nft');
+  const hasOpenOrdersSelected = selectedAccounts.some(
+    (a) => a.kind === 'openorders'
+  );
+  const hasTokenCloseSelected = selectedAccounts.some(
+    (a) => !a.kind || a.kind === 'token'
+  );
+
+  const isWrongWallet =
+    !isDemoMode &&
+    Boolean(connectedAddress) &&
+    Boolean(scannedAddress) &&
+    connectedAddress !== scannedAddress;
+
+  const sliderBackground = `linear-gradient(to right, #f59e0b 0%, #10b981 ${
+    ((splitPercent - 10) / 90) * 100
+  }%, #1e293b ${((splitPercent - 10) / 90) * 100}%, #1e293b 100%)`;
+
+  const renderPrimaryButton = () => {
+    if (selectedAccounts.length === 0) {
+      return (
+        <button
+          type="button"
+          disabled
+          className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-800 px-4 text-sm font-bold text-slate-400"
+        >
+          {t.ctaSelectFirst}
+        </button>
+      );
+    }
+
+    if (isDemoMode) {
+      return (
+        <button
+          type="button"
+          onClick={onSweep}
+          disabled={isSweeping}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 px-4 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:brightness-110 disabled:opacity-70"
+        >
+          {isSweeping ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t.ctaSweeping}
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-4 w-4" />
+              {t.ctaSimulate}
+            </>
+          )}
+        </button>
+      );
+    }
+
+    if (!connectedAddress) {
+      return (
+        <button
+          type="button"
+          onClick={onRequestConnect}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:brightness-110"
+        >
+          <Wallet className="h-4 w-4" />
+          {t.ctaConnect}
+        </button>
+      );
+    }
+
+    if (isWrongWallet) {
+      return (
+        <button
+          type="button"
+          disabled
+          className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 text-center text-xs font-semibold text-amber-300"
+        >
+          {t.ctaWrongWallet}
+        </button>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={onSweep}
+        disabled={isSweeping}
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 px-4 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 disabled:opacity-70"
+      >
+        {isSweeping ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            {sweepStatusText || t.ctaSweeping}
+          </>
+        ) : (
+          <>
+            <Zap className="h-4 w-4" />
+            {t.ctaSweep}
+          </>
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <aside className="lg:sticky lg:top-28">
+      <div className="rounded-3xl border border-slate-800 bg-[#0D1322] p-5 sm:p-6 shadow-xl shadow-black/25">
+        <h2 className="text-lg font-bold text-white sm:text-xl">
+          {t.panelTitle}
+        </h2>
+
+        {/* Preset Split Buttons */}
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {[
+            { pct: 25, label: t.splitPreset25, sub: t.splitPreset25Sub },
+            { pct: 50, label: t.splitPreset50, sub: t.splitPreset50Sub },
+            { pct: 100, label: t.splitPreset100, sub: t.splitPreset100Sub },
+          ].map((preset) => {
+            const active = splitPercent === preset.pct;
+            return (
+              <button
+                key={preset.pct}
+                type="button"
+                onClick={() => onChangeSplitPercent(preset.pct)}
+                className={`rounded-xl border p-2.5 text-center transition ${
+                  active
+                    ? 'border-amber-500/70 bg-amber-500/15 text-white ring-1 ring-amber-500/30'
+                    : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                }`}
+              >
+                <div className="text-xs font-extrabold">{preset.label}</div>
+                <div className="mt-0.5 text-[10px] text-slate-400">
+                  {preset.sub}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Custom Slider */}
+        <div className="mt-4">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-slate-400">{t.customSplitLabel}</span>
+            <span className="font-mono font-bold text-amber-400">
+              {splitPercent}% Solar / {100 - splitPercent}% You
+            </span>
+          </div>
+          <input
+            type="range"
+            min={10}
+            max={100}
+            step={5}
+            value={splitPercent}
+            onChange={(e) => onChangeSplitPercent(Number(e.target.value))}
+            className="solar-slider mt-2 w-full cursor-pointer"
+            style={{ background: sliderBackground }}
+          />
+        </div>
+
+        {/* Optional opt-in leftover native SOL dust checkbox */}
+        {!isDemoMode && sweepableLeftoverLamports > 0 && onToggleLeftoverSol && (
+          <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs text-slate-200 transition hover:bg-emerald-500/10">
+            <input
+              type="checkbox"
+              checked={includeLeftoverSol}
+              onChange={(e) => onToggleLeftoverSol(e.target.checked)}
+              className="mt-0.5 h-4 w-4 cursor-pointer rounded border-slate-600 bg-slate-900 accent-emerald-500"
+            />
+            <div className="leading-snug">
+              <div className="font-semibold text-emerald-300">
+                {t.leftoverSolCheckboxPrefix} (+
+                {formatSol(sweepableLeftoverLamports, true)} SOL)
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-400">
+                {t.leftoverSolCheckboxHint}
+              </div>
+            </div>
+          </label>
+        )}
+
+        {/* Live Math Breakdown */}
+        <div className="mt-5 space-y-2.5 rounded-2xl border border-slate-800 bg-slate-950/70 p-4 text-sm">
+          <div className="flex items-center justify-between text-slate-400">
+            <span>{t.summaryAccounts}</span>
+            <span className="font-mono font-semibold text-white">
+              {selectedAccounts.length}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-slate-400">
+            <span>{t.summaryTotalUnlocked}</span>
+            <span className="font-mono font-semibold text-white">
+              {formatSol(totalSol)} SOL
+            </span>
+          </div>
+          <div className="my-2 border-t border-slate-800" />
+          <div className="flex items-center justify-between">
+            <span className="text-slate-300">{t.summaryBackToYou}</span>
+            <div className="text-right">
+              <div className="font-mono font-bold text-sky-300">
+                +{formatSol(userSol)} SOL
+              </div>
+              <div className="font-mono text-[11px] text-slate-500">
+                €{userEur.toFixed(2)}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-slate-300">{t.summaryToSolar}</span>
+            <div className="text-right">
+              <div className="font-mono font-bold text-emerald-400">
+                {formatSol(solarSol)} SOL
+              </div>
+              <div className="font-mono text-[11px] text-slate-500">
+                €{solarEur.toFixed(2)}
+              </div>
+            </div>
+          </div>
+          {appliedReferralLamports > 0 && (
+            <div className="flex items-center justify-between">
+              <span className="text-amber-300/90">{t.summaryReferralReward}</span>
+              <div className="text-right">
+                <div className="font-mono font-bold text-amber-300">
+                  {formatSol(referralSol)} SOL
+                </div>
+                <div className="font-mono text-[11px] text-slate-500">
+                  €{referralEur.toFixed(2)}
+                </div>
+              </div>
+            </div>
+          )}
+          <div
+            className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+              projectStage === 'phase1_launch'
+                ? 'border-amber-500/25 bg-amber-500/10'
+                : 'border-emerald-500/20 bg-emerald-500/10'
+            }`}
+          >
+            <span
+              className={`text-xs font-semibold ${
+                projectStage === 'phase1_launch'
+                  ? 'text-amber-200'
+                  : 'text-emerald-200'
+              }`}
+            >
+              {projectStage === 'phase1_launch'
+                ? extras.phase1SupportLabel
+                : projectStage === 'phase2_pending'
+                  ? extras.phase2PendingLabel
+                  : t.summaryWattsEquivalent}
+            </span>
+            {projectStage === 'phase1_launch' ? (
+              <span className="flex shrink-0 items-center gap-1.5 font-mono text-sm font-extrabold text-amber-300">
+                <span>+€{solarEur.toFixed(2)}</span>
+                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold">
+                  {extras.phase1Badge}
+                </span>
+              </span>
+            ) : projectStage === 'phase2_pending' ? (
+              <span className="shrink-0 font-mono text-xs font-extrabold text-emerald-300">
+                ~{wattsFunded.toFixed(2)} W ({extras.pendingBadge.toLowerCase()})
+              </span>
+            ) : (
+              <span className="shrink-0 font-mono text-sm font-extrabold text-emerald-300">
+                +{wattsFunded.toFixed(2)} W
+              </span>
+            )}
+          </div>
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>{t.summaryTxCount}</span>
+            <span className="font-mono">
+              {txCount} (max {MAX_ACCOUNTS_PER_TX}/tx)
+            </span>
+          </div>
+        </div>
+
+        {/* Instruction Inspector */}
+        <div className="mt-4 rounded-2xl border border-slate-800/90 bg-slate-900/40 p-3.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+            <span>{t.inspectorTitle}</span>
+          </div>
+          <ul className="mt-2 space-y-1 text-[11px] text-slate-400">
+            {hasBurnInstructions && (
+              <li className="font-mono text-orange-300/90">• {t.inspectorBurn}</li>
+            )}
+            {hasTokenCloseSelected && (
+              <li className="font-mono text-emerald-300/90">• {t.inspectorClose}</li>
+            )}
+            {hasNftSelected && (
+              <li className="font-mono text-purple-300/90">• {extras.inspectorNftBurn}</li>
+            )}
+            {hasOpenOrdersSelected && (
+              <li className="font-mono text-cyan-300/90">• {extras.inspectorOpenOrders}</li>
+            )}
+            {splitPercent > 0 && splitPercent < 100 && (
+              <li className="font-mono text-amber-300/90">• {t.inspectorTransfer}</li>
+            )}
+            {appliedReferralLamports > 0 && (
+              <li className="font-mono text-amber-200/90">• {t.inspectorReferral}</li>
+            )}
+          </ul>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            {t.inspectorNote}
+          </p>
+        </div>
+
+        {/* Primary CTA */}
+        <div className="mt-5">{renderPrimaryButton()}</div>
+
+        {/* Gasless Relayer Status Pill (Mainnet — only shown when active/ready) */}
+        {network === 'mainnet' && relayerStatus?.enabled && relayerStatus.ready && (
+          <div className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-center text-[11px] font-semibold text-emerald-300">
+            {t.gaslessReadyBadge}
+          </div>
+        )}
+
+        {!isDemoMode && !connectedAddress && scannedAddress && (
+          <p className="mt-2.5 text-center text-[11px] text-slate-400">
+            {t.ctaReadOnlyHint}
+          </p>
+        )}
+
+        {/* Errors */}
+        {sweepError && (
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/35 bg-red-500/10 p-3 text-xs text-red-200">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <span>
+              {t.txErrorPrefix} {sweepError}
+            </span>
+          </div>
+        )}
+
+        {/* Confirmed TX links */}
+        {txSignatures.length > 0 && (
+          <div className="mt-3 space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+            <div className="flex items-center gap-1.5 font-bold">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              <span>{t.txSuccessPrefix}</span>
+            </div>
+            {txSignatures.map((sig, i) => (
+              <a
+                key={sig}
+                href={getSolscanTxUrl(sig, network)}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between font-mono text-[11px] text-emerald-300 underline decoration-emerald-500/40 hover:text-white"
+              >
+                <span>
+                  TX #{i + 1}: {sig.slice(0, 10)}...{sig.slice(-6)}
+                </span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #090d16;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(245, 158, 11, 0.14), transparent),
+    radial-gradient(ellipse 60% 40% at 85% 15%, rgba(16, 185, 129, 0.08), transparent);
+  min-height: 100vh;
+}
+
+/* Override Solana Wallet Adapter button to match dark solar-punk theme */
+.wallet-adapter-button-trigger {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  color: #090d16 !important;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif !important;
+  font-weight: 700 !important;
+  font-size: 0.875rem !important;
+  height: 2.5rem !important;
+  padding: 0 1rem !important;
+  border-radius: 0.75rem !important;
+  border: 1px solid rgba(251, 191, 36, 0.5) !important;
+  transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease !important;
+}
+
+.wallet-adapter-button-trigger:hover {
+  filter: brightness(1.08) !important;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.25) !important;
+}
+
+.wallet-adapter-modal-wrapper {
+  background: #0f1626 !important;
+  border: 1px solid #1e293b !important;
+  border-radius: 1rem !important;
+}
+
+.wallet-adapter-modal-title {
+  color: #f8fafc !important;
+}
+
+.wallet-adapter-modal-list li button {
+  background: #162033 !important;
+  border: 1px solid #24324d !important;
+  border-radius: 0.75rem !important;
+}
+
+.wallet-adapter-modal-list li button:hover {
+  background: #1e2c46 !important;
+}
+
+/* Custom range slider */
+input[type="range"].solar-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type="range"].solar-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  border: 3px solid #090d16;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45);
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+input[type="range"].solar-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+input[type="range"].solar-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  border: 3px solid #090d16;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45);
+  cursor: pointer;
+}
