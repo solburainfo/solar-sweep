@@ -13,7 +13,6 @@ import {
   createBurnInstruction,
   createCloseAccountInstruction,
 } from '@solana/spl-token';
-import bs58 from 'bs58';
 import {
   OPENBOOK_V1_PROGRAM_ID,
   OPEN_ORDERS_ACCOUNT_SIZE,
@@ -26,6 +25,37 @@ import {
   parseEmptyOpenOrders,
   parseMetaplexMetadata,
 } from '../src/lib/solanaExtensions';
+
+const BASE58_ALPHABET =
+  '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const BASE58_MAP = new Map<string, number>(
+  Array.from(BASE58_ALPHABET).map((ch, idx) => [ch, idx])
+);
+
+function decodeBase58(input: string): Uint8Array {
+  if (!input) return new Uint8Array(0);
+  const bytes: number[] = [0];
+  for (let i = 0; i < input.length; i++) {
+    const val = BASE58_MAP.get(input[i]);
+    if (val === undefined) {
+      throw new Error(`Invalid base58 character at index ${i}`);
+    }
+    let carry = val;
+    for (let j = 0; j < bytes.length; j++) {
+      carry += bytes[j] * 58;
+      bytes[j] = carry & 0xff;
+      carry >>= 8;
+    }
+    while (carry > 0) {
+      bytes.push(carry & 0xff);
+      carry >>= 8;
+    }
+  }
+  for (let i = 0; i < input.length && input[i] === '1'; i++) {
+    bytes.push(0);
+  }
+  return Uint8Array.from(bytes.reverse());
+}
 
 const MIN_TREASURY_SPLIT_LAMPORTS = 100_000; // 0.0001 SOL minimum to Treasury (≥10× gas cost)
 const GAS_REIMBURSE_LAMPORTS = 20_000; // 0.00002 SOL auto-reimbursed to Relayer per sweep (self-sustaining!)
@@ -104,7 +134,7 @@ export function parseRelayerKeypair(raw?: string): Keypair | null {
       return Keypair.fromSecretKey(Uint8Array.from(arr as number[]));
     }
     // Also support standard Phantom base58 secret key format
-    const decoded = bs58.decode(trimmed);
+    const decoded = decodeBase58(trimmed);
     if (decoded.length !== 64) return null;
     return Keypair.fromSecretKey(decoded);
   } catch {

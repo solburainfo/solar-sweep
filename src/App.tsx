@@ -81,6 +81,7 @@ function SolarSweepApp({
   onChangeLang,
   network,
   onChangeNetwork,
+  showDevnetToggle,
   customMainnetRpc,
   onSaveCustomMainnetRpc,
 }: {
@@ -88,6 +89,7 @@ function SolarSweepApp({
   onChangeLang: (lang: Lang) => void;
   network: NetworkId;
   onChangeNetwork: (net: NetworkId) => void;
+  showDevnetToggle: boolean;
   customMainnetRpc: string;
   onSaveCustomMainnetRpc: (url: string) => void;
 }) {
@@ -761,6 +763,7 @@ function SolarSweepApp({
         onChangeNetwork={onChangeNetwork}
         activePage={activePage}
         onNavigate={handleNavigate}
+        showDevnetToggle={showDevnetToggle}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -898,7 +901,27 @@ function SolarSweepApp({
       </main>
 
       <footer className="border-t border-slate-800/80 px-4 py-6 text-center text-xs text-slate-500">
-        {t.footerNote}
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <span className="font-semibold text-slate-400">SOLAR SWEEP</span>
+          <span>•</span>
+          <a
+            href="https://solbura.com"
+            target="_blank"
+            rel="noreferrer"
+            className="text-amber-400/90 hover:text-amber-300"
+          >
+            solbura.com
+          </a>
+          <span>•</span>
+          <a
+            href="https://github.com/solburainfo/solar-sweep"
+            target="_blank"
+            rel="noreferrer"
+            className="text-slate-400 hover:text-white"
+          >
+            Open-Source (MIT) — GitHub ↗
+          </a>
+        </div>
       </footer>
 
       {shareResult && (
@@ -931,8 +954,14 @@ function SolarSweepApp({
 }
 
 export default function App() {
+  const devnetUnlocked = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('devnet') === '1';
+  }, []);
   const [lang, setLang] = useState<Lang>(() => detectInitialLanguage());
-  const [network, setNetwork] = useState<NetworkId>('devnet');
+  const [network, setNetwork] = useState<NetworkId>(() =>
+    devnetUnlocked ? 'devnet' : 'mainnet'
+  );
 
   const handleChangeLang = useCallback((nextLang: Lang) => {
     setLang(nextLang);
@@ -978,6 +1007,7 @@ export default function App() {
             onChangeLang={handleChangeLang}
             network={network}
             onChangeNetwork={setNetwork}
+            showDevnetToggle={devnetUnlocked}
             customMainnetRpc={customMainnetRpc}
             onSaveCustomMainnetRpc={handleSaveCustomMainnetRpc}
           />

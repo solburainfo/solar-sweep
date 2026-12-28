@@ -28,6 +28,7 @@ interface HeaderProps {
   onChangeNetwork: (net: NetworkId) => void;
   activePage: AppPage;
   onNavigate: (page: AppPage) => void;
+  showDevnetToggle?: boolean;
 }
 
 export function Header({
@@ -38,6 +39,7 @@ export function Header({
   onChangeNetwork,
   activePage,
   onNavigate,
+  showDevnetToggle = false,
 }: HeaderProps) {
   const v = getVisionTranslations(lang);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -119,33 +121,42 @@ export function Header({
 
         {/* Right Controls */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          {/* Network switcher */}
-          <div className="flex items-center rounded-xl border border-slate-800 bg-slate-900/90 p-1">
-            <button
-              type="button"
-              onClick={() => onChangeNetwork('devnet')}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                network === 'devnet'
-                  ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <FlaskConical className="h-3.5 w-3.5" />
-              <span>{t.navDevnet}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeNetwork('mainnet')}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                network === 'mainnet'
-                  ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <ShieldAlert className="h-3.5 w-3.5" />
-              <span>{t.navMainnet}</span>
-            </button>
-          </div>
+          {/* Network switcher (Devnet hidden in production unless ?devnet=1) */}
+          {showDevnetToggle ? (
+            <div className="flex items-center rounded-xl border border-slate-800 bg-slate-900/90 p-1">
+              <button
+                type="button"
+                onClick={() => onChangeNetwork('devnet')}
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                  network === 'devnet'
+                    ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <FlaskConical className="h-3.5 w-3.5" />
+                <span>{t.navDevnet}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeNetwork('mainnet')}
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                  network === 'mainnet'
+                    ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <ShieldAlert className="h-3.5 w-3.5" />
+                <span>{t.navMainnet}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex h-10 items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="notranslate" translate="no">
+                {t.navMainnet}
+              </span>
+            </div>
+          )}
 
           {/* 15-Language Dropdown */}
           <div ref={menuRef} className="relative">
