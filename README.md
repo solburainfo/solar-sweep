@@ -1,0 +1,118 @@
+# SOLAR SWEEP — Dead Coins → Live Watts
+
+Open-source, non-custodial Solana web application that lets users reclaim trapped SOL rent from unused token accounts, spam NFTs, and empty OpenBook / Serum `OpenOrders` accounts — keeping most of the SOL for themselves while voluntarily routing a share toward launching a real **50 kW pilot solar power plant in Croatia (EU)**.
+
+> **0 custom smart contracts. 100% open-source. Read-only scanning. Full wallet simulation before signing.**
+
+---
+
+## Security & On-Chain Verification
+
+Everything this application sends to your wallet uses **exclusively official, battle-tested Solana programs** — there are no custom contracts, no token approvals, and no hidden wallet-draining permissions:
+
+| Action | Official Program | Program ID | Approx. Rent Unlocked |
+| --- | --- | --- | --- |
+| Burn & Close SPL / Token-2022 accounts | SPL Token / Token-2022 | `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA` / `TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb` | `~0.00204 SOL` / account |
+| Burn spam Metaplex NFTs *(manual opt-in only)* | Metaplex Token Metadata | `metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s` (`BurnNft`, disc. `29`) | `~0.0102 SOL` / NFT |
+| Close strictly empty DEX `OpenOrders` | OpenBook v1 / Serum v3 | `srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX` / `9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin` | `~0.0233 SOL` / account |
+| Voluntary split & optional referral | System Program | `11111111111111111111111111111111` | Atomic in same TX |
+
+### Safety Guarantees Built Into the Code
+- **Read-only scanning first:** paste any public Solana address to inspect locked rent without connecting a wallet.
+- **NFTs are never auto-selected:** spam Metaplex NFTs require manual user selection (and Programmable NFTs are skipped).
+- **Empty `OpenOrders` check:** verifies `accountFlags` (`Initialized` + `OpenOrders`) and requires both `baseTokenTotal === 0` and `quoteTokenTotal === 0`.
+- **Protected token guard:** well-known assets (`USDC`, `USDT`, `WSOL`, `JUP`, `BONK`, `RAY`, `JTO`, `PYTH`, `mSOL`, `JitoSOL`) are marked **Protected** and never auto-selected.
+- **Frozen / withheld-fee protection:** frozen accounts and Token-2022 accounts with withheld transfer fees are locked from selection.
+- **Pre-flight simulation:** every transaction is simulated on-chain before requesting a wallet signature, and Phantom / Solflare / Backpack / Jupiter display the exact SOL delta before signing.
+- **Optional on-chain referral:** `5%` of the Solar share, strictly capped at **`€5`** max per sweep, paid atomically in the same transaction (self/treasury/relayer referrals blocked).
+
+### Key Files to Audit
+- [`src/config.ts`](src/config.ts) — public Treasury addresses, milestone targets, protected mints, and `SOLAR_PLANT_LIVE` switch.
+- [`src/lib/solana.ts`](src/lib/solana.ts) — wallet scanner, transaction builder, HTTP-polling confirmation, and on-chain leaderboard loader.
+- [`src/lib/solanaExtensions.ts`](src/lib/solanaExtensions.ts) — pure Borsh Metaplex Metadata parser, `BurnNft` builder, empty `OpenOrders` validator, `CloseOpenOrders` builder, and byte-safe chunking.
+- [`server/gaslessRelayer.ts`](server/gaslessRelayer.ts) — self-sustaining 0-SOL Gasless Relayer backend.
+- [`api/solana-mainnet.ts`](api/solana-mainnet.ts) — server-side Mainnet RPC proxy (keeps private RPC API keys off the client).
+
+---
+
+## Self-Sustaining Gasless Relayer (0-SOL Wallets)
+
+If a wallet holds dead tokens or NFTs but literally **`0.00000 SOL`** for network fees, the optional backend endpoint (`/api/gasless-sweep`, [`server/gaslessRelayer.ts`](server/gaslessRelayer.ts)) enables Gasless sweeps:
+
+1. Independently re-verifies every selected SPL, Token-2022, Metaplex NFT, and empty `OpenOrders` account directly on-chain (zero trust in client payloads).
+2. Simulates the transaction on-chain and rejects any failing transaction before signing.
+3. Co-signs **only as `feePayer`** and atomically reimburses `0.00002 SOL` gas from the unlocked rent in the same transaction.
+4. Any modification of the transaction invalidates the relayer's Ed25519 signature immediately.
+
+Private keys (`RELAYER_PRIVATE_KEY`, `SOLANA_MAINNET_RPC_URL`) live **only** in server environment variables (`.env.local` locally or Vercel Environment Variables in production) and are strictly excluded from Git via [`.gitignore`](.gitignore).
+
+---
+
+## 2-Phase Public Treasury & Multi-Chain Donations
+
+All Solana sweeps and direct donations route to the same transparent public Treasury wallet set (live balances aggregate automatically into the progress bar):
+
+1. **Goal 1 — `€6,000` (Active):** EU company registration (`d.o.o.` in Croatia), legal structuring, and permitting.
+2. **Goal 2 — `€70,000`:** First turnkey **50 kW pilot solar power plant** *(marked `Pending` until purchased and connected)*.
+3. **Long-Term Vision (`/#vision`):** Operating electricity revenue reinvested into marketing, additional solar arrays (kW), and battery energy storage (BESS / kWh). Any future regulated energy instrument will only be pursued after EU incorporation and required approvals (**MiCA / ECSP / MiFID II**).
+
+### Verified Public Treasury Addresses
+
+| Network | Address | Explorer |
+| --- | --- | --- |
+| **Solana** (`SOL • USDC • USDT • SPL`) | `93erY3rMx8d2AesBVrt8wLf42hsdnErBx27WWroVzxVL` | [Solscan](https://solscan.io/account/93erY3rMx8d2AesBVrt8wLf42hsdnErBx27WWroVzxVL) |
+| **Ethereum & EVM** (`Ethereum • Base • Polygon • BNB Chain • Arbitrum • Optimism • HyperEVM`) | `0xbca0663bb95f3591c0025e2ddc6ba807cb0e2f4a` | [Blockscan](https://blockscan.com/address/0xbca0663bb95f3591c0025e2ddc6ba807cb0e2f4a) |
+| **Bitcoin Native SegWit (`bc1q`)** | `bc1qnsqa4gt5dwvwlj4072hh0svm86s33cp0vgvt6e` | [Mempool](https://mempool.space/address/bc1qnsqa4gt5dwvwlj4072hh0svm86s33cp0vgvt6e) |
+| **Bitcoin Taproot (`bc1p`)** | `bc1ptwu3wkt876e9egnngstjt72zqhu6x9qx0q50wrpgsf45y6rrzmeq4mlnua` | [Mempool](https://mempool.space/address/bc1ptwu3wkt876e9egnngstjt72zqhu6x9qx0q50wrpgsf45y6rrzmeq4mlnua) |
+
+---
+
+## Features
+- **15 world languages** with auto-detection and Arabic RTL layout (`EN, HR, DE, ES, FR, IT, PT, PL, TR, RU, ZH, JA, KO, AR, HI`).
+- **Honest 3-stage supporter status:** automatically transitions `Phase 1 Founding Supporter` → `Phase 2 • Pending Plant` → `Live Solar Plant` (controlled by `SOLAR_PLANT_LIVE` in `src/config.ts`).
+- **Shareable `1200×630` PNG certificates** & **scannable QR referral cards**.
+- **Real on-chain Leaderboard** with X / TikTok / Instagram competition filters.
+- **Built-in Demo Mode & Devnet Test Lab** for risk-free previews.
+
+---
+
+## Local Development
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Open `http://localhost:5173`. Production build check:
+
+```bash
+npm run build
+```
+
+### Deploying to Vercel
+1. Push this repository to GitHub (`solburainfo/solar-sweep`).
+2. Import into [Vercel](https://vercel.com) (`Build Command: npm run build`, `Output Directory: dist`).
+3. Configure these **private** Environment Variables in Vercel Project Settings → Environment Variables:
+   - `SOLANA_MAINNET_RPC_URL` — your dedicated Solana Mainnet RPC URL (e.g. Helius).
+   - `RELAYER_PRIVATE_KEY` *(optional)* — dedicated Gasless Relayer secret key (64-byte JSON array or base58).
+   - `SOLANA_TREASURY_ADDRESS` *(optional)* — overrides the default public Treasury address.
+
+---
+
+## Legal Disclaimer (EU MiCA / MiFID II / HANFA)
+
+Solar Sweep is a **voluntary Web3 wallet cleanup tool**. Voluntary support routed through this application does **not** constitute an investment, public securities offering, loan, or equity purchase. Supporters receive **no** ownership rights, revenue share, dividends, interest, buyback guarantees, or promise of any future token or airdrop. Displayed watts, leaderboard rankings, and PNG certificates are purely symbolic indicators of support. No token is currently offered or for sale.
+
+---
+
+## Sažetak na hrvatskom
+
+**SOLAR SWEEP (`Dead Coins → Live Watts`)** je 100% open-source Solana aplikacija bez custom pametnih ugovora koja korisnicima omogućuje oslobađanje zaključanog SOL renta iz starih SPL / Token-2022 računa (`~0.00204 SOL`), spam Metaplex NFT-ova (`~0.01 SOL`, samo ručni odabir) i potpuno praznih OpenBook / Serum `OpenOrders` računa (`~0.0233 SOL`).
+
+- **Privatni ključevi nisu u kodu:** `.env.local` (Helius RPC API ključ i privatni ključ Gasless Relayera) trajno je blokiran u `.gitignore` i nikada se ne objavljuje na GitHubu.
+- **2 faze na istoj javnoj Treasury adresi:** Cilj 1 (`€6.000` — otvaranje EU tvrtke i dozvole) → Cilj 2 (`€70.000` — prva solarna elektrana od `50 kW`, status *Pending* do stvarne kupnje i spajanja).
+- **Dobrovoljna podrška (EU MiCA / MiFID II / HANFA):** bez obećanja profita, dividende, vlasništva, otkupa ni budućeg tokena ili airdropa.
+
+## License
+[MIT](LICENSE)
