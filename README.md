@@ -19,6 +19,16 @@ Everything this application sends to your wallet uses **exclusively official, ba
 | Close strictly empty DEX `OpenOrders` | OpenBook v1 / Serum v3 | `srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX` / `9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin` | `~0.0233 SOL` / account |
 | Voluntary split & optional referral | System Program | `11111111111111111111111111111111` | Atomic in same TX |
 
+### Verified Live Mainnet Sweeps (Don't Trust — Verify on Solscan)
+
+Anyone can inspect our real live Mainnet transactions instruction-by-instruction:
+
+| Sweep | Flow | Accounts Closed | Phase 1 Support | Live Solscan Proof |
+| --- | --- | :---: | :---: | --- |
+| `#1` (`8dzZ...YeYW`) | Standard SPL Burn / CloseAccount | `8` | `+0.012121 SOL` | [Verify TX `VsC7...Ve4w` ↗](https://solscan.io/tx/VsC7ALgb9tmuDpakJ1LaVsKKqYK4xmSKAeh7XMubJpeVmqfaRTnpsqEhQ3BU5CH3wuBhAJdc86hurdY3V7EVe4w) |
+| `#2` (`3Abr...XSPy`) | **0-SOL Gasless Relayer** (live Mainnet) | `7` | `+0.010551 SOL` | [Verify TX `5SU2...ZrVr` ↗](https://solscan.io/tx/5SU2V62crQVJ3nf6c3fYkvcS6yWRRBJcZ9ShBA2REyDGAM6gvVxLh5g3sHTyMJPpiqMZapTcXsPSW7vX9E7jZrVr) |
+| Public Treasury | Verified Solana Treasury Wallet | — | Live balance | [Verify `93er...zxVL` on Solscan ↗](https://solscan.io/account/93erY3rMx8d2AesBVrt8wLf42hsdnErBx27WWroVzxVL) |
+
 ### Safety Guarantees Built Into the Code
 - **Read-only scanning first:** paste any public Solana address to inspect locked rent without connecting a wallet.
 - **NFTs are never auto-selected:** spam Metaplex NFTs require manual user selection (and Programmable NFTs are skipped).
