@@ -8,6 +8,9 @@
 - [Open-Source Code (MIT)](https://github.com/solburainfo/solar-sweep): Full source code for independent security auditing.
 - [Security Policy (SECURITY.md)](https://github.com/solburainfo/solar-sweep/blob/main/SECURITY.md): Safety guarantees, verified addresses, and private vulnerability reporting.
 - [Official X (@Solbura_)](https://x.com/Solbura_): Live updates, promo cards, and on-chain verification posts.
+- [DEV Community Engineering Guide](https://dev.to/solbura/how-solana-rent-works-building-a-0-custom-contract-0-sol-gasless-wallet-cleaner-open-source-46e9): Technical breakdown of Solana rent math and the 0-SOL Gasless Relayer.
+- [Reddit (u/solbura_)](https://www.reddit.com/user/solbura_/): Community updates and open-source audit discussions.
+- [Product Hunt (@solbura)](https://www.producthunt.com/@solbura): Official maker profile and launch page.
 - [Sitemap](https://solbura.com/sitemap.xml)
 
 ## How It Works & Security
