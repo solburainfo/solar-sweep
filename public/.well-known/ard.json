@@ -1,0 +1,21 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "Solbura — SOLAR SWEEP",
+    "identifier": "did:web:solbura.com"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:solbura.com:docs:llms-overview",
+      "displayName": "SOLAR SWEEP (solbura.com) — AI Overview & Public Treasury Guide",
+      "type": "text/plain",
+      "url": "https://solbura.com/llms.txt",
+      "description": "Machine-readable summary of SOLAR SWEEP (solbura.com): open-source, non-custodial Solana wallet cleanup web app (0 custom contracts) supporting a 50 kW pilot solar plant in Croatia, with verified multi-chain public Treasury addresses and EU MiCA voluntary-support disclosures.",
+      "representativeQueries": [
+        "How does Solar Sweep on solbura.com reclaim trapped SOL rent from dead tokens?",
+        "What are the verified public Treasury addresses for Solbura?",
+        "Is Solar Sweep open-source and non-custodial with zero custom smart contracts?"
+      ]
+    }
+  ]
+}
