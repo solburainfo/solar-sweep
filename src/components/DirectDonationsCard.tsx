@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import {
   Check,
   Copy,
@@ -41,12 +40,16 @@ export function DirectDonationsCard({
 
   useEffect(() => {
     let cancelled = false;
-    QRCode.toDataURL(activeWallet.address, {
-      width: 220,
-      margin: 1,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#0B1120', light: '#FFFFFF' },
-    })
+    import('qrcode')
+      .then((mod) => {
+        const qr = mod.default ?? mod;
+        return qr.toDataURL(activeWallet.address, {
+          width: 220,
+          margin: 1,
+          errorCorrectionLevel: 'M',
+          color: { dark: '#0B1120', light: '#FFFFFF' },
+        });
+      })
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
       })
@@ -149,6 +152,9 @@ export function DirectDonationsCard({
               <img
                 src={qrDataUrl}
                 alt={`${activeWallet.label} QR code`}
+                width={160}
+                height={160}
+                decoding="async"
                 className="h-full w-full object-contain"
               />
             ) : (

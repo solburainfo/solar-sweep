@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ConnectionProvider,
   WalletProvider,
@@ -54,7 +54,6 @@ import {
   type UserProfile,
 } from './lib/profile';
 import { Header, type AppPage } from './components/Header';
-import { VisionRoadmapPage } from './components/VisionRoadmapPage';
 import { DirectDonationsCard } from './components/DirectDonationsCard';
 import { getVisionTranslations } from './locales/vision';
 import { getDonationsTranslations } from './locales/donations';
@@ -71,10 +70,29 @@ import {
 import { SupporterProfileCard } from './components/SupporterProfileCard';
 import { ReferralCard } from './components/ReferralCard';
 import { Leaderboard } from './components/Leaderboard';
-import { DevnetLab } from './components/DevnetLab';
 import { HowItWorks } from './components/HowItWorks';
-import { ShareCardModal, type SweepResult } from './components/ShareCardModal';
-import { ReferralShareModal } from './components/ReferralShareModal';
+import type { SweepResult } from './components/ShareCardModal';
+
+const VisionRoadmapPage = lazy(() =>
+  import('./components/VisionRoadmapPage').then((m) => ({
+    default: m.VisionRoadmapPage,
+  }))
+);
+const DevnetLab = lazy(() =>
+  import('./components/DevnetLab').then((m) => ({
+    default: m.DevnetLab,
+  }))
+);
+const ShareCardModal = lazy(() =>
+  import('./components/ShareCardModal').then((m) => ({
+    default: m.ShareCardModal,
+  }))
+);
+const ReferralShareModal = lazy(() =>
+  import('./components/ReferralShareModal').then((m) => ({
+    default: m.ReferralShareModal,
+  }))
+);
 
 function SolarSweepApp({
   lang,
@@ -781,17 +799,19 @@ function SolarSweepApp({
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
         {activePage === 'vision' ? (
-          <VisionRoadmapPage
-            t={t}
-            lang={lang}
-            network={network}
-            treasuryBalanceSol={treasuryBalanceSol}
-            demoBonusSol={demoBonusSol}
-            solPriceEur={solPriceEur}
-            extraTreasuryEur={extraTreasuryEur}
-            multiChain={network === 'mainnet' ? multiChainBalances : null}
-            onNavigateSweep={() => handleNavigate('sweep')}
-          />
+          <Suspense fallback={<div className="min-h-[60vh]" />}>
+            <VisionRoadmapPage
+              t={t}
+              lang={lang}
+              network={network}
+              treasuryBalanceSol={treasuryBalanceSol}
+              demoBonusSol={demoBonusSol}
+              solPriceEur={solPriceEur}
+              extraTreasuryEur={extraTreasuryEur}
+              multiChain={network === 'mainnet' ? multiChainBalances : null}
+              onNavigateSweep={() => handleNavigate('sweep')}
+            />
+          </Suspense>
         ) : (
           <>
             <TreasuryProgress
@@ -808,12 +828,14 @@ function SolarSweepApp({
             />
 
         {network === 'devnet' && (
-          <DevnetLab
-            t={t}
-            onTokensCreated={() => {
-              if (publicKey) handleScan(publicKey.toBase58());
-            }}
-          />
+          <Suspense fallback={null}>
+            <DevnetLab
+              t={t}
+              onTokensCreated={() => {
+                if (publicKey) handleScan(publicKey.toBase58());
+              }}
+            />
+          </Suspense>
         )}
 
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
@@ -978,29 +1000,33 @@ function SolarSweepApp({
       )}
 
       {shareResult && (
-        <ShareCardModal
-          t={t}
-          lang={lang}
-          solPriceEur={solPriceEur}
-          projectStage={projectStage}
-          network={network}
-          result={shareResult}
-          profile={shareProfileOverride ?? profile}
-          onClose={() => {
-            setShareResult(null);
-            setShareProfileOverride(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <ShareCardModal
+            t={t}
+            lang={lang}
+            solPriceEur={solPriceEur}
+            projectStage={projectStage}
+            network={network}
+            result={shareResult}
+            profile={shareProfileOverride ?? profile}
+            onClose={() => {
+              setShareResult(null);
+              setShareProfileOverride(null);
+            }}
+          />
+        </Suspense>
       )}
 
       {referralModalData && (
-        <ReferralShareModal
-          t={t}
-          referralLink={referralModalData.link}
-          referralAddress={referralModalData.address}
-          profile={profile}
-          onClose={() => setReferralModalData(null)}
-        />
+        <Suspense fallback={null}>
+          <ReferralShareModal
+            t={t}
+            referralLink={referralModalData.link}
+            referralAddress={referralModalData.address}
+            profile={profile}
+            onClose={() => setReferralModalData(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

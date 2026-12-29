@@ -10,6 +10,38 @@ import {
 const DEFAULT_TREASURY_ADDRESS =
   '93erY3rMx8d2AesBVrt8wLf42hsdnErBx27WWroVzxVL';
 
+function stripExternalFontImportPlugin(): Plugin {
+  const fontImportRe =
+    /@import\s+(?:url\()?['"]https:\/\/fonts\.googleapis\.com[^'")]+['"]\)?\s*;\s*/gi;
+  return {
+    name: 'strip-wallet-adapter-font-import',
+    enforce: 'pre',
+    transform(code, id) {
+      if (id.includes('wallet-adapter-react-ui') && id.endsWith('.css')) {
+        return {
+          code: code.replace(fontImportRe, ''),
+          map: null,
+        };
+      }
+      return null;
+    },
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type === 'asset' && file.fileName.endsWith('.css')) {
+          const css =
+            typeof file.source === 'string'
+              ? file.source
+              : Buffer.from(file.source).toString('utf8');
+          if (fontImportRe.test(css)) {
+            fontImportRe.lastIndex = 0;
+            file.source = css.replace(fontImportRe, '');
+          }
+        }
+      }
+    },
+  };
+}
+
 function gaslessRelayerPlugin(opts: {
   rpcUrl: string;
   relayerSecret?: string;
@@ -113,6 +145,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      stripExternalFontImportPlugin(),
       react(),
       tailwindcss(),
       nodePolyfills({
@@ -150,6 +183,30 @@ export default defineConfig(({ mode }) => {
     build: {
       target: 'es2022',
       sourcemap: false,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('@solana/wallet-adapter')) return 'vendor-wallet';
+            if (
+              id.includes('@solana/web3.js') ||
+              id.includes('@solana/spl-token')
+            ) {
+              return 'vendor-solana';
+            }
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (
+              id.includes('/react/') ||
+              id.includes('/react-dom/') ||
+              id.includes('\\react\\') ||
+              id.includes('\\react-dom\\')
+            ) {
+              return 'vendor-react';
+            }
+            return undefined;
+          },
+        },
+      },
     },
   };
 });

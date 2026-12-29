@@ -242,17 +242,22 @@ export function SplitAndSweepPanel({
         {/* Custom Slider */}
         <div className="mt-4">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-400">{t.customSplitLabel}</span>
+            <label htmlFor="solar-split-slider" className="text-slate-400">
+              {t.customSplitLabel}
+            </label>
             <span className="font-mono font-bold text-amber-400">
               {splitPercent}% Solar / {100 - splitPercent}% You
             </span>
           </div>
           <input
+            id="solar-split-slider"
             type="range"
             min={10}
             max={100}
             step={5}
             value={splitPercent}
+            aria-label={t.customSplitLabel}
+            aria-valuetext={`${splitPercent}% Solar / ${100 - splitPercent}% You`}
             onChange={(e) => onChangeSplitPercent(Number(e.target.value))}
             className="solar-slider mt-2 w-full cursor-pointer"
             style={{ background: sliderBackground }}

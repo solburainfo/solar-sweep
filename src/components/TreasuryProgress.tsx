@@ -223,12 +223,12 @@ export function TreasuryProgress({
                 </div>
                 <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-800/90 p-0.5">
                   <div
-                    className={`h-full rounded-full transition-all duration-700 ${
+                    className={`h-full w-full origin-left rounded-full transition-transform duration-700 will-change-transform ${
                       milestones.phase1.done
                         ? 'bg-emerald-400'
                         : 'bg-gradient-to-r from-amber-500 to-yellow-300'
                     }`}
-                    style={{ width: `${phase1VisualPct}%` }}
+                    style={{ transform: `scaleX(${phase1VisualPct / 100})` }}
                   />
                 </div>
               </div>
@@ -296,8 +296,8 @@ export function TreasuryProgress({
                 </div>
                 <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-800/90 p-0.5">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-700"
-                    style={{ width: `${phase2VisualPct}%` }}
+                    className="h-full w-full origin-left rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-transform duration-700 will-change-transform"
+                    style={{ transform: `scaleX(${phase2VisualPct / 100})` }}
                   />
                 </div>
               </div>
