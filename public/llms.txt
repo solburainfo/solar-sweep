@@ -6,6 +6,8 @@
 - [Main App](https://solbura.com/): Read-only wallet scanner, 1-click SPL/NFT/OpenOrders cleanup, Gasless 0-SOL mode, multi-chain donations, and leaderboard.
 - [Vision & Roadmap](https://solbura.com/vision): 4-phase master plan, self-sustaining growth flywheel, and EU MiCA / MiFID II legal transparency statement.
 - [Open-Source Code (MIT)](https://github.com/solburainfo/solar-sweep): Full source code for independent security auditing.
+- [Security Policy (SECURITY.md)](https://github.com/solburainfo/solar-sweep/blob/main/SECURITY.md): Safety guarantees, verified addresses, and private vulnerability reporting.
+- [Official X (@Solbura_)](https://x.com/Solbura_): Live updates, promo cards, and on-chain verification posts.
 - [Sitemap](https://solbura.com/sitemap.xml)
 
 ## How It Works & Security
@@ -23,6 +25,15 @@
 1. **Goal 1 — EUR 6,000 (Active)**: EU company registration (`d.o.o.` in Croatia), legal structuring, and permitting.
 2. **Goal 2 — EUR 70,000 (Next)**: First turnkey 50 kW pilot solar power plant in Croatia (status clearly marked `Pending` until purchased and connected).
 3. **Long-Term Vision**: Electricity revenue reinvested into marketing, new solar capacity (kW), and battery energy storage systems (BESS / kWh). Any future regulated energy token will only be pursued after EU incorporation and required regulatory approvals (MiCA / ECSP / MiFID II).
+
+## Verified Live Mainnet Transactions
+- **Sweep #1 (`8dzZ...YeYW`, 8 dead token accounts closed, +0.012121 SOL to Phase 1):** https://solscan.io/tx/VsC7ALgb9tmuDpakJ1LaVsKKqYK4xmSKAeh7XMubJpeVmqfaRTnpsqEhQ3BU5CH3wuBhAJdc86hurdY3V7EVe4w
+- **Sweep #2 (`3Abr...XSPy`, 7 dead token accounts closed via 0-SOL Gasless Relayer, +0.010551 SOL to Phase 1):** https://solscan.io/tx/5SU2V62crQVJ3nf6c3fYkvcS6yWRRBJcZ9ShBA2REyDGAM6gvVxLh5g3sHTyMJPpiqMZapTcXsPSW7vX9E7jZrVr
+
+## Open-Source Comparison & FAQ Highlights
+- **Can I close empty Solana token accounts with 0 SOL?** Yes — via `/api/gasless-sweep` on Mainnet (atomic 0.00002 SOL reimbursement).
+- **Open-source alternative to closed-source cleaners (e.g., Sol Incinerator):** 100% MIT open-source, 0 custom smart contracts, read-only wallet scan without connecting, manual opt-in spam Metaplex NFT burn (~0.0102 SOL), and strictly empty OpenBook/Serum OpenOrders closing (~0.0233 SOL).
+- **Instant Referral PNG Card:** Generate a personal QR PNG card in 1 click and earn 5% of the routed solar share (capped at EUR 5 max per sweep) atomically in the same Solana TX.
 
 ## Verified Public Treasury Addresses
 - **Solana (SOL / USDC / USDT / SPL)**: `93erY3rMx8d2AesBVrt8wLf42hsdnErBx27WWroVzxVL`

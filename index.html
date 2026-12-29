@@ -95,26 +95,50 @@
             "mainEntity": [
               {
                 "@type": "Question",
-                "name": "How does Solar Sweep reclaim SOL from dead tokens?",
+                "name": "How much SOL is trapped in empty Solana token accounts, spam NFTs, and OpenBook OpenOrders?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Every SPL or Token-2022 token account on Solana locks ~0.00204 SOL in rent deposit. Solar Sweep uses standard official Burn and CloseAccount instructions to unlock that SOL (plus ~0.01 SOL for spam Metaplex NFTs via BurnNft and ~0.0233 SOL for empty OpenBook/Serum OpenOrders), returning your chosen share back to your wallet."
+                  "text": "Every unused SPL or Token-2022 token account locks ~0.00204 SOL in refundable rent deposit (for example, 50 dead meme coins ≈ 0.102 SOL). Spam Metaplex NFTs lock ~0.0102 SOL each (manual opt-in only, never auto-selected), and strictly empty OpenBook v1 / Serum v3 OpenOrders lock ~0.0233 SOL each."
                 }
               },
               {
                 "@type": "Question",
-                "name": "Is Solar Sweep safe to use?",
+                "name": "Can I close empty Solana token accounts with 0 SOL in my wallet?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. Solar Sweep uses 0 custom smart contracts and is 100% open-source on GitHub (solburainfo/solar-sweep). Scanning is read-only without connecting a wallet, protected tokens like USDC/USDT/WSOL and NFTs are never auto-selected, and every transaction is simulated before signing."
+                  "text": "Yes. On Solana Mainnet, our self-sustaining Gasless Relayer (/api/gasless-sweep) lets wallets holding 0.00000 SOL reclaim trapped rent without buying gas first. The server independently re-verifies every account on-chain, simulates the transaction, co-signs strictly as feePayer, and reimburses 0.00002 SOL atomically from the unlocked rent."
                 }
               },
               {
                 "@type": "Question",
-                "name": "What is the funding roadmap and legal status?",
+                "name": "How is Solbura (Solar Sweep) different from closed-source Solana cleaners like Sol Incinerator?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Phase 1 collects EUR 6,000 for EU company registration (d.o.o. in Croatia) and permitting. Phase 2 collects EUR 70,000 for the first 50 kW pilot solar plant (status: Pending purchase). All support is strictly voluntary with no promise of profit, equity, buyback, or future token/airdrop."
+                  "text": "Solbura is 100% MIT open-source on GitHub (solburainfo/solar-sweep) with 0 custom smart contracts, read-only scanning without connecting a wallet, an optional 0-SOL Gasless Relayer for empty wallets, and transparent voluntary routing toward a public 50 kW pilot solar power plant in Croatia (EU)."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How can I verify that Solbura transactions are safe before signing?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Every transaction uses exclusively official Solana programs (SPL Token, Token-2022, Metaplex BurnNft, OpenBook/Serum CloseOpenOrders, SystemProgram), is simulated before signing, and is previewed in the on-screen Instruction Inspector. Protected tokens (USDC, USDT, WSOL, etc.) and NFTs are never auto-selected. Two verified live Mainnet proof sweeps can be audited on Solscan (VsC7ALgb9tmuDpakJ1LaVsKKqYK4xmSKAeh7XMubJpeVmqfaRTnpsqEhQ3BU5CH3wuBhAJdc86hurdY3V7EVe4w and 0-SOL Gasless 5SU2V62crQVJ3nf6c3fYkvcS6yWRRBJcZ9ShBA2REyDGAM6gvVxLh5g3sHTyMJPpiqMZapTcXsPSW7vX9E7jZrVr)."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does the instant 5% on-chain Referral PNG Card work?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Connect or paste your Solana wallet on solbura.com to generate a personal QR PNG card in 1 click. When someone sweeps using your link or QR code, you earn 5% of the routed solar share (strictly capped at EUR 5 max per sweep), paid straight to your wallet in the same atomic Solana transaction — zero signup, zero KYC, and zero waiting."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What is the funding roadmap and EU MiCA legal status?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Phase 1 collects EUR 6,000 for EU company registration (d.o.o. in Croatia) and permitting. Phase 2 collects EUR 70,000 for the first turnkey 50 kW pilot solar power plant (status: Pending until purchased and connected). All support is strictly voluntary with no promise of profit, dividend, equity, buyback, or future token/airdrop."
                 }
               }
             ]
@@ -142,6 +166,12 @@
           <li><strong>Ethereum &amp; EVM (Ethereum, Base, Polygon, BNB Chain, Arbitrum, Optimism, HyperEVM):</strong> <code>0xbca0663bb95f3591c0025e2ddc6ba807cb0e2f4a</code></li>
           <li><strong>Bitcoin Native SegWit (bc1q):</strong> <code>bc1qnsqa4gt5dwvwlj4072hh0svm86s33cp0vgvt6e</code></li>
           <li><strong>Bitcoin Taproot (bc1p):</strong> <code>bc1ptwu3wkt876e9egnngstjt72zqhu6x9qx0q50wrpgsf45y6rrzmeq4mlnua</code></li>
+        </ul>
+        <h2 style="font-size:22px;color:#fff;margin-top:28px">Frequently Asked Questions</h2>
+        <ul>
+          <li><strong>Close empty Solana token accounts with 0 SOL:</strong> Supported via our self-sustaining Gasless Relayer (<code>/api/gasless-sweep</code>), which reimburses 0.00002 SOL atomically after verifying and simulating every account on-chain.</li>
+          <li><strong>Open-source alternative to closed-source cleaners (like Sol Incinerator):</strong> 100% MIT open-source on GitHub with 0 custom smart contracts, read-only scanning, spam Metaplex NFT burn (manual opt-in), and strictly empty OpenBook/Serum OpenOrders closing (~0.0233 SOL each).</li>
+          <li><strong>Verified live Mainnet proof sweeps:</strong> <a href="https://solscan.io/tx/VsC7ALgb9tmuDpakJ1LaVsKKqYK4xmSKAeh7XMubJpeVmqfaRTnpsqEhQ3BU5CH3wuBhAJdc86hurdY3V7EVe4w" style="color:#fbbf24">Standard Sweep (8 accounts)</a> • <a href="https://solscan.io/tx/5SU2V62crQVJ3nf6c3fYkvcS6yWRRBJcZ9ShBA2REyDGAM6gvVxLh5g3sHTyMJPpiqMZapTcXsPSW7vX9E7jZrVr" style="color:#34d399">0-SOL Gasless Sweep (7 accounts)</a></li>
         </ul>
         <h2 style="font-size:22px;color:#fff;margin-top:28px">Security &amp; Audit Links</h2>
         <ul>

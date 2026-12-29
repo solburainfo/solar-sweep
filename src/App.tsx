@@ -71,6 +71,7 @@ import { SupporterProfileCard } from './components/SupporterProfileCard';
 import { ReferralCard } from './components/ReferralCard';
 import { Leaderboard } from './components/Leaderboard';
 import { HowItWorks } from './components/HowItWorks';
+import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
 import type { SweepResult } from './components/ShareCardModal';
 
@@ -948,6 +949,7 @@ function SolarSweepApp({
         />
 
         <HowItWorks t={t} />
+        <FaqSection lang={lang} />
           </>
         )}
       </main>
