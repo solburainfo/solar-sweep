@@ -13,6 +13,7 @@ export interface ExtrasDict {
   plantStatusLabel: string;
   plantStatusPending: string;
   activeMilestoneLabel: string;
+  exitDemoButton: string;
 }
 
 export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
@@ -30,6 +31,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'Status elektrane',
     plantStatusPending: 'U pripremi (Pending)',
     activeMilestoneLabel: 'Aktivna faza',
+    exitDemoButton: 'Izađi iz Demo načina',
   },
   en: {
     statusNftBurn: 'Spam NFT (~0.01 SOL)',
@@ -45,6 +47,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'Solar plant status',
     plantStatusPending: 'Pending purchase',
     activeMilestoneLabel: 'Active milestone',
+    exitDemoButton: 'Exit Demo Mode',
   },
   de: {
     statusNftBurn: 'Spam-NFT (~0.01 SOL)',
@@ -60,6 +63,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'Anlagenstatus',
     plantStatusPending: 'Kauf ausstehend',
     activeMilestoneLabel: 'Aktive Phase',
+    exitDemoButton: 'Demo-Modus beenden',
   },
   es: {
     statusNftBurn: 'NFT spam (~0.01 SOL)',
@@ -75,6 +79,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'Estado de la planta',
     plantStatusPending: 'Pendiente de compra',
     activeMilestoneLabel: 'Fase activa',
+    exitDemoButton: 'Salir del modo Demo',
   },
   fr: {
     statusNftBurn: 'NFT spam (~0.01 SOL)',
@@ -90,6 +95,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'Statut de la centrale',
     plantStatusPending: 'Achat en attente',
     activeMilestoneLabel: 'Phase active',
+    exitDemoButton: 'Quitter le mode Démo',
   },
   it: {
     statusNftBurn: 'NFT spam (~0.01 SOL)',
@@ -105,6 +111,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'Stato impianto',
     plantStatusPending: 'Acquisto in attesa',
     activeMilestoneLabel: 'Fase attiva',
+    exitDemoButton: 'Esci dalla modalità Demo',
   },
   pt: {
     statusNftBurn: 'NFT spam (~0.01 SOL)',
@@ -120,6 +127,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'Status da usina',
     plantStatusPending: 'Compra pendente',
     activeMilestoneLabel: 'Fase ativa',
+    exitDemoButton: 'Sair do modo Demo',
   },
   pl: {
     statusNftBurn: 'Spam NFT (~0.01 SOL)',
@@ -135,6 +143,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'Status elektrowni',
     plantStatusPending: 'Oczekuje na zakup',
     activeMilestoneLabel: 'Aktywna faza',
+    exitDemoButton: 'Wyjdź z trybu Demo',
   },
   tr: {
     statusNftBurn: 'Spam NFT (~0.01 SOL)',
@@ -150,6 +159,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'Santral durumu',
     plantStatusPending: 'Satın alma bekleniyor',
     activeMilestoneLabel: 'Aktif aşama',
+    exitDemoButton: 'Demo Modundan Çık',
   },
   ru: {
     statusNftBurn: 'Спам NFT (~0.01 SOL)',
@@ -165,6 +175,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'Статус станции',
     plantStatusPending: 'Ожидание покупки',
     activeMilestoneLabel: 'Активная фаза',
+    exitDemoButton: 'Выйти из Демо',
   },
   zh: {
     statusNftBurn: '垃圾 NFT (~0.01 SOL)',
@@ -179,6 +190,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: '电站状态',
     plantStatusPending: '待购买',
     activeMilestoneLabel: '当前阶段',
+    exitDemoButton: '退出体验模式',
   },
   ja: {
     statusNftBurn: 'スパムNFT (~0.01 SOL)',
@@ -193,6 +205,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: '発電所ステータス',
     plantStatusPending: '購入待ち',
     activeMilestoneLabel: '現在のフェーズ',
+    exitDemoButton: 'デモモードを終了',
   },
   ko: {
     statusNftBurn: '스팸 NFT (~0.01 SOL)',
@@ -207,6 +220,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: '발전소 상태',
     plantStatusPending: '구매 대기 중',
     activeMilestoneLabel: '진행 단계',
+    exitDemoButton: '데모 모드 종료',
   },
   ar: {
     statusNftBurn: 'NFT مزعج (~0.01 SOL)',
@@ -221,6 +235,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'حالة المحطة',
     plantStatusPending: 'بانتظار الشراء',
     activeMilestoneLabel: 'المرحلة النشطة',
+    exitDemoButton: 'الخروج من الوضع التجريبي',
   },
   hi: {
     statusNftBurn: 'स्पैम NFT (~0.01 SOL)',
@@ -235,6 +250,7 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusLabel: 'प्लांट स्थिति',
     plantStatusPending: 'खरीद लंबित',
     activeMilestoneLabel: 'सक्रिय चरण',
+    exitDemoButton: 'डेमो मोड से बाहर निकलें',
   },
 };
 

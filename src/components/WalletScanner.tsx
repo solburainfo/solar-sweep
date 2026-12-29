@@ -13,6 +13,7 @@ import {
   Lock,
   Image,
   Layers,
+  X,
 } from 'lucide-react';
 import { LAMPORTS_PER_SOL } from '@solana/web3.js';
 import {
@@ -36,6 +37,7 @@ interface WalletScannerProps {
   onAddressInputChange: (val: string) => void;
   onScan: (addr?: string) => void;
   onLoadDemo: () => void;
+  onExitDemo: () => void;
   isScanning: boolean;
   scanError: string | null;
   accounts: ScannedTokenAccount[];
@@ -60,6 +62,7 @@ export function WalletScanner({
   onAddressInputChange,
   onScan,
   onLoadDemo,
+  onExitDemo,
   isScanning,
   scanError,
   accounts,
@@ -102,14 +105,25 @@ export function WalletScanner({
           <p className="mt-1 text-sm text-slate-400">{t.scannerDesc}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={onLoadDemo}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          {t.tryDemoButton}
-        </button>
+        {isDemoMode ? (
+          <button
+            type="button"
+            onClick={onExitDemo}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2 text-xs font-bold text-rose-200 transition hover:bg-rose-500/25"
+          >
+            <X className="h-3.5 w-3.5" />
+            {extras.exitDemoButton}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onLoadDemo}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {t.tryDemoButton}
+          </button>
+        )}
       </div>
 
       {/* Address Input */}
@@ -150,10 +164,20 @@ export function WalletScanner({
       {(isDemoMode || isConnectedMatch) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {isDemoMode && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-300">
-              <Sparkles className="h-3 w-3" />
-              {t.demoActiveBadge}
-            </span>
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-300">
+                <Sparkles className="h-3 w-3" />
+                {t.demoActiveBadge}
+              </span>
+              <button
+                type="button"
+                onClick={onExitDemo}
+                className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-[11px] font-bold text-rose-200 transition hover:bg-rose-500/25"
+              >
+                <X className="h-3 w-3" />
+                {extras.exitDemoButton}
+              </button>
+            </>
           )}
           {!isDemoMode && isConnectedMatch && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300">

@@ -453,6 +453,21 @@ function SolarSweepApp({
     );
   };
 
+  const handleExitDemo = useCallback(() => {
+    setIsDemoMode(false);
+    setDemoBonusSol(0);
+    setScanError(null);
+    setSweepError(null);
+    setTxSignatures([]);
+    setAccounts([]);
+    setSelectedAddresses(new Set());
+    setScannedAddress(null);
+    setAddressInput('');
+    if (publicKey) {
+      handleScan(publicKey.toBase58());
+    }
+  }, [publicKey, handleScan]);
+
   const handleToggleSelect = (address: string) => {
     const target = accounts.find((a) => a.address === address);
     if (target?.isFrozen) return;
@@ -848,6 +863,7 @@ function SolarSweepApp({
               onAddressInputChange={setAddressInput}
               onScan={handleScan}
               onLoadDemo={handleLoadDemo}
+              onExitDemo={handleExitDemo}
               isScanning={isScanning}
               scanError={scanError}
               accounts={accounts}
