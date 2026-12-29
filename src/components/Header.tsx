@@ -125,8 +125,8 @@ export function Header({
 
         {/* Right Controls */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-          {/* Network switcher / status */}
-          {showDevnetToggle ? (
+          {/* Network switcher (only shown when ?devnet=1 is active) */}
+          {showDevnetToggle && (
             <div className="hidden items-center rounded-xl border border-white/[0.08] bg-slate-950/80 p-1 lg:flex">
               <button
                 type="button"
@@ -152,13 +152,6 @@ export function Header({
                 <ShieldAlert className="h-3.5 w-3.5" />
                 <span>{t.navMainnet}</span>
               </button>
-            </div>
-          ) : (
-            <div className="hidden h-10 items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-300 lg:flex">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-              <span className="notranslate" translate="no">
-                {t.navMainnet}
-              </span>
             </div>
           )}
 
