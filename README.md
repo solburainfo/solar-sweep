@@ -4,6 +4,8 @@ Open-source, non-custodial Solana web application that lets users reclaim trappe
 
 > **0 custom smart contracts. 100% open-source. Read-only scanning. Full wallet simulation before signing.**
 
+🌐 **Live App:** [solbura.com](https://solbura.com) • 🧭 **Roadmap:** [solbura.com/vision](https://solbura.com/vision) • 𝕏 **Official X:** [@Solbura_](https://x.com/Solbura_) • 📧 **Contact:** solbura.info@gmail.com
+
 ---
 
 ## Security & On-Chain Verification

@@ -90,7 +90,7 @@ export function Footer({
             <p className="mt-3 max-w-md text-xs leading-relaxed text-slate-300">
               {extras.footerAntiPhishing}
             </p>
-            <div className="mt-3.5">
+            <div className="mt-3.5 flex flex-wrap items-center gap-2">
               <a
                 href="mailto:solbura.info@gmail.com"
                 className="notranslate inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 font-mono text-xs font-medium text-slate-200 transition hover:border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-200"
@@ -98,6 +98,16 @@ export function Footer({
               >
                 <Mail className="h-3.5 w-3.5 text-amber-400" />
                 <span>solbura.info@gmail.com</span>
+              </a>
+              <a
+                href="https://x.com/Solbura_"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="notranslate inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 font-mono text-xs font-medium text-slate-200 transition hover:border-sky-500/40 hover:bg-sky-500/10 hover:text-sky-200"
+                translate="no"
+              >
+                <span>𝕏 @Solbura_</span>
+                <ExternalLink className="h-3 w-3 text-slate-400" />
               </a>
             </div>
           </div>
