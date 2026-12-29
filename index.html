@@ -3,12 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090D16" />
+    <meta name="theme-color" content="#060911" />
     <title>SOLAR SWEEP (solbura.com) — Dead Coins → Live Watts</title>
     <meta
       name="description"
-      content="Open-source Solana wallet cleanup tool (0 custom contracts). Reclaim trapped SOL rent from dead tokens, spam NFTs, and empty OpenOrders to support a 50 kW pilot solar plant in Croatia."
+      content="Open-source Solana wallet cleanup tool (0 custom contracts). Reclaim trapped SOL rent from dead tokens, spam NFTs, and empty OpenBook OpenOrders to support a 50 kW pilot solar plant in Croatia."
     />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <link rel="canonical" href="https://solbura.com/" />
+    <link
+      rel="alternate"
+      type="text/plain"
+      title="LLMs.txt"
+      href="https://solbura.com/llms.txt"
+    />
+    <meta property="og:site_name" content="SOLAR SWEEP — Solbura" />
     <meta property="og:title" content="SOLAR SWEEP — Dead Coins → Live Watts" />
     <meta
       property="og:description"
@@ -33,9 +45,94 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Solbura — SOLAR SWEEP",
+            "url": "https://solbura.com/",
+            "sameAs": ["https://github.com/solburainfo/solar-sweep"],
+            "description": "Open-source, non-custodial Solana cleanup project supporting a 50 kW pilot solar power plant in Croatia (EU)."
+          },
+          {
+            "@type": "WebApplication",
+            "name": "SOLAR SWEEP — Dead Coins to Live Watts",
+            "url": "https://solbura.com/",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Web",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "EUR"
+            },
+            "isAccessibleForFree": true,
+            "license": "https://opensource.org/licenses/MIT",
+            "description": "Reclaim trapped SOL rent from dead SPL/Token-2022 accounts, spam Metaplex NFTs, and empty OpenBook/Serum OpenOrders with 0 custom smart contracts and optional 0-SOL Gasless Relayer."
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How does Solar Sweep reclaim SOL from dead tokens?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Every SPL or Token-2022 token account on Solana locks ~0.00204 SOL in rent deposit. Solar Sweep uses standard official Burn and CloseAccount instructions to unlock that SOL (plus ~0.01 SOL for spam Metaplex NFTs via BurnNft and ~0.0233 SOL for empty OpenBook/Serum OpenOrders), returning your chosen share back to your wallet."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is Solar Sweep safe to use?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Solar Sweep uses 0 custom smart contracts and is 100% open-source on GitHub (solburainfo/solar-sweep). Scanning is read-only without connecting a wallet, protected tokens like USDC/USDT/WSOL and NFTs are never auto-selected, and every transaction is simulated before signing."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What is the funding roadmap and legal status?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Phase 1 collects EUR 6,000 for EU company registration (d.o.o. in Croatia) and permitting. Phase 2 collects EUR 70,000 for the first 50 kW pilot solar plant (status: Pending purchase). All support is strictly voluntary with no promise of profit, equity, buyback, or future token/airdrop."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
-  <body class="bg-[#090D16] text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
-    <div id="root"></div>
+  <body class="bg-[#060911] text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+    <div id="root">
+      <!-- Semantic pre-rendered fallback for search engines and non-JS AI crawlers; replaced immediately when React mounts -->
+      <main style="max-width:960px;margin:0 auto;padding:48px 20px;font-family:Inter,system-ui,sans-serif;line-height:1.6;color:#e2e8f0">
+        <p style="color:#f59e0b;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;font-size:12px">SOLAR SWEEP • solbura.com • Open-Source Solana Tool</p>
+        <h1 style="font-size:36px;line-height:1.15;color:#ffffff;margin:12px 0">Sweep dead meme coins. Turn them into live solar watts.</h1>
+        <p style="color:#cbd5e1;font-size:16px">Every old token account on Solana locks ~0.00204 SOL in rent deposit. SOLAR SWEEP is a free, open-source, non-custodial web app with <strong>0 custom smart contracts</strong> that unlocks trapped SOL rent from dead SPL/Token-2022 accounts, spam Metaplex NFTs (~0.01 SOL, manual opt-in only), and strictly empty OpenBook/Serum OpenOrders (~0.0233 SOL) — even with 0 SOL via our self-sustaining Gasless Relayer.</p>
+        <h2 style="font-size:22px;color:#fff;margin-top:32px">2-Phase Public Treasury Roadmap</h2>
+        <ul>
+          <li><strong>Goal 1 — EUR 6,000 (Active):</strong> EU company registration (d.o.o. in Croatia), legal structuring, and permitting.</li>
+          <li><strong>Goal 2 — EUR 70,000 (Next):</strong> First turnkey 50 kW pilot solar power plant in Croatia (status: Pending until purchased and connected).</li>
+          <li><strong>Long-Term Vision:</strong> Electricity revenue reinvested into marketing, new solar plants (kW), and battery storage (BESS / kWh).</li>
+        </ul>
+        <h2 style="font-size:22px;color:#fff;margin-top:28px">Verified Public Treasury Addresses</h2>
+        <ul>
+          <li><strong>Solana (SOL / USDC / USDT / SPL):</strong> <code>93erY3rMx8d2AesBVrt8wLf42hsdnErBx27WWroVzxVL</code></li>
+          <li><strong>Ethereum &amp; EVM (Ethereum, Base, Polygon, BNB Chain, Arbitrum, Optimism, HyperEVM):</strong> <code>0xbca0663bb95f3591c0025e2ddc6ba807cb0e2f4a</code></li>
+          <li><strong>Bitcoin Native SegWit (bc1q):</strong> <code>bc1qnsqa4gt5dwvwlj4072hh0svm86s33cp0vgvt6e</code></li>
+          <li><strong>Bitcoin Taproot (bc1p):</strong> <code>bc1ptwu3wkt876e9egnngstjt72zqhu6x9qx0q50wrpgsf45y6rrzmeq4mlnua</code></li>
+        </ul>
+        <h2 style="font-size:22px;color:#fff;margin-top:28px">Security &amp; Audit Links</h2>
+        <ul>
+          <li><a href="https://solbura.com/vision" style="color:#fbbf24">Vision, 4-Phase Roadmap &amp; EU MiCA Compliance</a></li>
+          <li><a href="https://github.com/solburainfo/solar-sweep" style="color:#34d399">Open-Source Code on GitHub (MIT)</a></li>
+          <li><a href="https://solbura.com/llms.txt" style="color:#38bdf8">AI Summary (llms.txt)</a></li>
+        </ul>
+        <p style="font-size:13px;color:#94a3b8;margin-top:24px">Legal Notice: Solar Sweep is a strictly voluntary Web3 cleanup tool with no promise of profit, dividend, equity, buyback, or future token/airdrop.</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

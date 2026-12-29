@@ -124,18 +124,31 @@ function SolarSweepApp({
   const [activePage, setActivePage] = useState<AppPage>(() => {
     if (typeof window === 'undefined') return 'sweep';
     const params = new URLSearchParams(window.location.search);
-    if (window.location.hash === '#vision' || params.get('page') === 'vision') {
+    if (
+      window.location.pathname === '/vision' ||
+      window.location.hash === '#vision' ||
+      params.get('page') === 'vision'
+    ) {
       return 'vision';
     }
     return 'sweep';
   });
 
   useEffect(() => {
-    const onHashChange = () => {
-      setActivePage(window.location.hash === '#vision' ? 'vision' : 'sweep');
+    const syncRoute = () => {
+      const params = new URLSearchParams(window.location.search);
+      const isVision =
+        window.location.pathname === '/vision' ||
+        window.location.hash === '#vision' ||
+        params.get('page') === 'vision';
+      setActivePage(isVision ? 'vision' : 'sweep');
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+    };
   }, []);
 
   const handleNavigate = useCallback((page: AppPage) => {
@@ -143,9 +156,9 @@ function SolarSweepApp({
     if (typeof window !== 'undefined') {
       const nextUrl =
         page === 'vision'
-          ? `${window.location.pathname}${window.location.search}#vision`
-          : `${window.location.pathname}${window.location.search}`;
-      window.history.replaceState(null, '', nextUrl);
+          ? `/vision${window.location.search}`
+          : `/${window.location.search}`;
+      window.history.pushState(null, '', nextUrl);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, []);
