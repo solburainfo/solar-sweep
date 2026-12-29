@@ -71,6 +71,7 @@ import { SupporterProfileCard } from './components/SupporterProfileCard';
 import { ReferralCard } from './components/ReferralCard';
 import { Leaderboard } from './components/Leaderboard';
 import { HowItWorks } from './components/HowItWorks';
+import { Footer } from './components/Footer';
 import type { SweepResult } from './components/ShareCardModal';
 
 const VisionRoadmapPage = lazy(() =>
@@ -951,35 +952,13 @@ function SolarSweepApp({
         )}
       </main>
 
-      <footer
-        className={`border-t border-white/[0.07] px-4 pt-6 text-center text-xs text-slate-500 ${
-          activePage === 'sweep' && selectedAccounts.length > 0
-            ? 'pb-24 lg:pb-6'
-            : 'pb-6'
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <span className="font-semibold text-slate-400">SOLAR SWEEP</span>
-          <span>•</span>
-          <a
-            href="https://solbura.com"
-            target="_blank"
-            rel="noreferrer"
-            className="text-amber-400/90 hover:text-amber-300"
-          >
-            solbura.com
-          </a>
-          <span>•</span>
-          <a
-            href="https://github.com/solburainfo/solar-sweep"
-            target="_blank"
-            rel="noreferrer"
-            className="text-slate-400 hover:text-white"
-          >
-            Open-Source (MIT) — GitHub ↗
-          </a>
-        </div>
-      </footer>
+      <Footer
+        lang={lang}
+        network={network}
+        hasStickyMobileBar={activePage === 'sweep' && selectedAccounts.length > 0}
+        onNavigate={handleNavigate}
+        onJumpToDonations={handleJumpToDonations}
+      />
 
       {/* Sticky Mobile Quick-Action Sweep Bar */}
       {activePage === 'sweep' && selectedAccounts.length > 0 && (

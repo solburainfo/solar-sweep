@@ -14,6 +14,12 @@ export interface ExtrasDict {
   plantStatusPending: string;
   activeMilestoneLabel: string;
   exitDemoButton: string;
+  footerSslBadge: string;
+  footerNoContractBadge: string;
+  footerNonCustodialBadge: string;
+  footerPrivacyBadge: string;
+  footerAntiPhishing: string;
+  footerLegalLine: string;
 }
 
 export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
@@ -32,6 +38,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'U pripremi (Pending)',
     activeMilestoneLabel: 'Aktivna faza',
     exitDemoButton: 'Izađi iz Demo načina',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 vlastitih ugovora',
+    footerNonCustodialBadge: '100% Non-Custodial',
+    footerPrivacyBadge: 'Bez kolačića praćenja • GDPR',
+    footerAntiPhishing:
+      'Službena domena: solbura.com — nikad ne tražimo seed phrase niti privatne ključeve.',
+    footerLegalLine:
+      'Isključivo dobrovoljni open-source alat (usklađeno s EU MiCA) — bez obećanja profita, udjela ili budućeg tokena.',
   },
   en: {
     statusNftBurn: 'Spam NFT (~0.01 SOL)',
@@ -48,6 +62,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'Pending purchase',
     activeMilestoneLabel: 'Active milestone',
     exitDemoButton: 'Exit Demo Mode',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 Custom Contracts',
+    footerNonCustodialBadge: '100% Non-Custodial',
+    footerPrivacyBadge: 'Zero Tracking Cookies • GDPR',
+    footerAntiPhishing:
+      'Official domain: solbura.com — we never ask for seed phrases or private keys.',
+    footerLegalLine:
+      'Strictly voluntary open-source tool (EU MiCA compliant) — no promise of profit, equity, buyback, or future token.',
   },
   de: {
     statusNftBurn: 'Spam-NFT (~0.01 SOL)',
@@ -64,6 +86,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'Kauf ausstehend',
     activeMilestoneLabel: 'Aktive Phase',
     exitDemoButton: 'Demo-Modus beenden',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 eigene Contracts',
+    footerNonCustodialBadge: '100% Non-Custodial',
+    footerPrivacyBadge: 'Keine Tracking-Cookies • DSGVO',
+    footerAntiPhishing:
+      'Offizielle Domain: solbura.com — wir fragen niemals nach Seed-Phrasen oder privaten Schlüsseln.',
+    footerLegalLine:
+      'Rein freiwilliges Open-Source-Tool (EU-MiCA-konform) — kein Gewinn-, Anteils- oder Token-Versprechen.',
   },
   es: {
     statusNftBurn: 'NFT spam (~0.01 SOL)',
@@ -80,6 +110,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'Pendiente de compra',
     activeMilestoneLabel: 'Fase activa',
     exitDemoButton: 'Salir del modo Demo',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 contratos propios',
+    footerNonCustodialBadge: '100% Non-Custodial',
+    footerPrivacyBadge: 'Sin cookies de rastreo • RGPD',
+    footerAntiPhishing:
+      'Dominio oficial: solbura.com — nunca pedimos frases semilla ni claves privadas.',
+    footerLegalLine:
+      'Herramienta open-source estrictamente voluntaria (conforme a MiCA de la UE) — sin promesas de beneficio ni tokens futuros.',
   },
   fr: {
     statusNftBurn: 'NFT spam (~0.01 SOL)',
@@ -96,6 +134,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'Achat en attente',
     activeMilestoneLabel: 'Phase active',
     exitDemoButton: 'Quitter le mode Démo',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 contrat personnalisé',
+    footerNonCustodialBadge: '100% Non-Custodial',
+    footerPrivacyBadge: 'Zéro cookie de suivi • RGPD',
+    footerAntiPhishing:
+      'Domaine officiel : solbura.com — nous ne demandons jamais de phrase secrète ni de clé privée.',
+    footerLegalLine:
+      'Outil open-source strictement volontaire (conforme MiCA UE) — aucune promesse de profit, part ou futur token.',
   },
   it: {
     statusNftBurn: 'NFT spam (~0.01 SOL)',
@@ -112,6 +158,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'Acquisto in attesa',
     activeMilestoneLabel: 'Fase attiva',
     exitDemoButton: 'Esci dalla modalità Demo',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 contratti personalizzati',
+    footerNonCustodialBadge: '100% Non-Custodial',
+    footerPrivacyBadge: 'Zero cookie di tracciamento • GDPR',
+    footerAntiPhishing:
+      'Dominio ufficiale: solbura.com — non chiediamo mai seed phrase o chiavi private.',
+    footerLegalLine:
+      'Strumento open-source strettamente volontario (conforme MiCA UE) — nessuna promessa di profitto o token futuro.',
   },
   pt: {
     statusNftBurn: 'NFT spam (~0.01 SOL)',
@@ -128,6 +182,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'Compra pendente',
     activeMilestoneLabel: 'Fase ativa',
     exitDemoButton: 'Sair do modo Demo',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 contratos próprios',
+    footerNonCustodialBadge: '100% Non-Custodial',
+    footerPrivacyBadge: 'Zero cookies de rastreio • GDPR',
+    footerAntiPhishing:
+      'Domínio oficial: solbura.com — nunca pedimos seed phrase nem chaves privadas.',
+    footerLegalLine:
+      'Ferramenta open-source estritamente voluntária (conforme MiCA UE) — sem promessa de lucro ou token futuro.',
   },
   pl: {
     statusNftBurn: 'Spam NFT (~0.01 SOL)',
@@ -144,6 +206,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'Oczekuje na zakup',
     activeMilestoneLabel: 'Aktywna faza',
     exitDemoButton: 'Wyjdź z trybu Demo',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 własnych kontraktów',
+    footerNonCustodialBadge: '100% Non-Custodial',
+    footerPrivacyBadge: 'Brak ciasteczek śledzących • RODO',
+    footerAntiPhishing:
+      'Oficjalna domena: solbura.com — nigdy nie prosimy o seed phrase ani klucze prywatne.',
+    footerLegalLine:
+      'Wyłącznie dobrowolne narzędzie open-source (zgodne z EU MiCA) — bez obietnic zysku ani przyszłych tokenów.',
   },
   tr: {
     statusNftBurn: 'Spam NFT (~0.01 SOL)',
@@ -160,6 +230,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'Satın alma bekleniyor',
     activeMilestoneLabel: 'Aktif aşama',
     exitDemoButton: 'Demo Modundan Çık',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 Özel Sözleşme',
+    footerNonCustodialBadge: '%100 Non-Custodial',
+    footerPrivacyBadge: 'İzleme Çerezi Yok • GDPR',
+    footerAntiPhishing:
+      'Resmi alan adı: solbura.com — asla seed phrase veya özel anahtar istemeyiz.',
+    footerLegalLine:
+      'Tamamen gönüllü açık kaynak araç (AB MiCA uyumlu) — kâr, hisse veya gelecek token vaadi yoktur.',
   },
   ru: {
     statusNftBurn: 'Спам NFT (~0.01 SOL)',
@@ -176,6 +254,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'Ожидание покупки',
     activeMilestoneLabel: 'Активная фаза',
     exitDemoButton: 'Выйти из Демо',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 своих контрактов',
+    footerNonCustodialBadge: '100% Non-Custodial',
+    footerPrivacyBadge: 'Без tracking-cookie • GDPR',
+    footerAntiPhishing:
+      'Официальный домен: solbura.com — мы никогда не запрашиваем сид-фразы или приватные ключи.',
+    footerLegalLine:
+      'Исключительно добровольный open-source инструмент (EU MiCA) — без обещаний прибыли или будущих токенов.',
   },
   zh: {
     statusNftBurn: '垃圾 NFT (~0.01 SOL)',
@@ -191,6 +277,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: '待购买',
     activeMilestoneLabel: '当前阶段',
     exitDemoButton: '退出体验模式',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 自定义合约',
+    footerNonCustodialBadge: '100% 非托管',
+    footerPrivacyBadge: '零追踪 Cookie • GDPR',
+    footerAntiPhishing:
+      '官方域名：solbura.com — 我们绝不会索要助记词或私钥。',
+    footerLegalLine:
+      '纯自愿开源工具（符合欧盟 MiCA）— 不承诺利润、股权、回购或未来代币。',
   },
   ja: {
     statusNftBurn: 'スパムNFT (~0.01 SOL)',
@@ -206,6 +300,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: '購入待ち',
     activeMilestoneLabel: '現在のフェーズ',
     exitDemoButton: 'デモモードを終了',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '独自コントラクト 0',
+    footerNonCustodialBadge: '100% ノンカストディアル',
+    footerPrivacyBadge: '追跡Cookieなし • GDPR',
+    footerAntiPhishing:
+      '公式ドメイン: solbura.com — シードフレーズや秘密鍵を求めることは一切ありません。',
+    footerLegalLine:
+      '完全任意のオープンソースツール（EU MiCA準拠）— 利益・持分・将来のトークンを約束しません。',
   },
   ko: {
     statusNftBurn: '스팸 NFT (~0.01 SOL)',
@@ -221,6 +323,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: '구매 대기 중',
     activeMilestoneLabel: '진행 단계',
     exitDemoButton: '데모 모드 종료',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '커스텀 컨트랙트 0개',
+    footerNonCustodialBadge: '100% 비수탁형',
+    footerPrivacyBadge: '추적 쿠키 없음 • GDPR',
+    footerAntiPhishing:
+      '공식 도메인: solbura.com — 시드 구문이나 개인 키를 절대 요구하지 않습니다.',
+    footerLegalLine:
+      '전적으로 자발적인 오픈소스 도구 (EU MiCA 준수) — 수익, 지분, 미래 토큰을 약속하지 않습니다.',
   },
   ar: {
     statusNftBurn: 'NFT مزعج (~0.01 SOL)',
@@ -236,6 +346,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'بانتظار الشراء',
     activeMilestoneLabel: 'المرحلة النشطة',
     exitDemoButton: 'الخروج من الوضع التجريبي',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 عقود ذكية مخصصة',
+    footerNonCustodialBadge: '100% غير وصائي',
+    footerPrivacyBadge: 'بلا ملفات تتبع • GDPR',
+    footerAntiPhishing:
+      'النطاق الرسمي: solbura.com — لن نطلب أبداً عبارة الاسترداد أو المفاتيح الخاصة.',
+    footerLegalLine:
+      'أداة مفتوحة المصدر طوعية بالكامل (متوافقة مع EU MiCA) — بدون أي وعود بالربح أو الأسهم أو عملات مستقبلية.',
   },
   hi: {
     statusNftBurn: 'स्पैम NFT (~0.01 SOL)',
@@ -251,6 +369,14 @@ export const EXTRAS_TRANSLATIONS: Record<Lang, ExtrasDict> = {
     plantStatusPending: 'खरीद लंबित',
     activeMilestoneLabel: 'सक्रिय चरण',
     exitDemoButton: 'डेमो मोड से बाहर निकलें',
+    footerSslBadge: 'HTTPS / TLS 1.3 + HSTS',
+    footerNoContractBadge: '0 कस्टम कॉन्ट्रैक्ट',
+    footerNonCustodialBadge: '100% नॉन-कस्टोडियल',
+    footerPrivacyBadge: 'जीरो ट्रैकिंग कुकीज़ • GDPR',
+    footerAntiPhishing:
+      'आधिकारिक डोमेन: solbura.com — हम कभी सीड फ़्रेज़ या प्राइवेट की नहीं मांगते।',
+    footerLegalLine:
+      'पूर्णतः स्वैच्छिक ओपन-सोर्स टूल (EU MiCA अनुरूप) — लाभ, हिस्सेदारी या भविष्य के टोकन का कोई वादा नहीं।',
   },
 };
 
