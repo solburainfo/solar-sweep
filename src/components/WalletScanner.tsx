@@ -16,6 +16,7 @@ import {
   X,
   ShieldCheck,
   ShieldAlert,
+  Share2,
 } from 'lucide-react';
 import { LAMPORTS_PER_SOL } from '@solana/web3.js';
 import {
@@ -118,6 +119,13 @@ export function WalletScanner({
     Boolean(scannedAddress) &&
     connectedAddress === scannedAddress;
 
+  const shareUrl =
+    !isDemoMode && connectedAddress
+      ? `https://solbura.com/?ref=${encodeURIComponent(connectedAddress)}`
+      : 'https://solbura.com';
+  const shareOnXText = `Found ${formatSol(totalLockedSol)} SOL locked across ${accounts.length} Solana accounts using @Solbura_ Read-Only Scan (no wallet connect needed).\n\n0% fee · 0-SOL gasless · 0 custom contracts · MIT Open Source\n${shareUrl}`;
+  const shareOnXHref = `https://x.com/intent/tweet?text=${encodeURIComponent(shareOnXText)}`;
+
   return (
     <div className="enterprise-card rounded-3xl p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -141,9 +149,9 @@ export function WalletScanner({
           <button
             type="button"
             onClick={onLoadDemo}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#9945FF]/40 bg-[#9945FF]/12 px-3.5 py-2 text-xs font-bold text-purple-200 transition hover:border-[#9945FF]/65 hover:bg-[#9945FF]/22"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="h-3.5 w-3.5 text-[#14F195]" />
             {t.tryDemoButton}
           </button>
         )}
@@ -164,13 +172,13 @@ export function WalletScanner({
             value={addressInput}
             onChange={(e) => onAddressInputChange(e.target.value)}
             placeholder={t.addressPlaceholder}
-            className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/80 pl-10 pr-4 font-mono text-sm text-slate-100 placeholder:font-sans placeholder:text-slate-500 focus:border-amber-500/60 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+            className="h-11 w-full rounded-xl border border-white/[0.1] bg-[#090b16] pl-10 pr-4 font-mono text-sm text-slate-100 placeholder:font-sans placeholder:text-slate-500 focus:border-[#14F195]/60 focus:outline-none focus:ring-2 focus:ring-[#14F195]/20"
           />
         </div>
         <button
           type="submit"
           disabled={isScanning}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-slate-100 px-5 text-sm font-bold text-slate-950 transition hover:bg-white disabled:opacity-60"
+          className="solana-cta inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold text-[#05060b] disabled:opacity-60"
         >
           {isScanning ? (
             <>
@@ -257,7 +265,7 @@ export function WalletScanner({
                       onSaveCustomMainnetRpc(rpcDraft.trim());
                       setRpcSavedNotice(true);
                     }}
-                    className="h-9 rounded-lg bg-amber-500 px-3 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
+                    className="h-9 rounded-lg bg-[#14F195] px-3 text-xs font-extrabold text-[#05060b] transition hover:brightness-110"
                   >
                     {t.rpcSettingsSave}
                   </button>
@@ -300,12 +308,12 @@ export function WalletScanner({
       {/* Summary & Bulk actions */}
       {accounts.length > 0 && (
         <>
-          <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#090b16]/90 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm text-slate-300">
               {t.foundSummaryPrefix}{' '}
               <span className="font-mono font-bold text-white">{accounts.length}</span>{' '}
               {t.foundSummaryMid}{' '}
-              <span className="font-mono font-bold text-amber-400">
+              <span className="font-mono font-bold text-[#14F195]">
                 {formatSol(totalLockedSol)} SOL
               </span>{' '}
               <span className="text-slate-400">
@@ -313,18 +321,29 @@ export function WalletScanner({
               </span>{' '}
               {t.foundSummarySuffix}.
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              {totalLockedSol > 0 && (
+                <a
+                  href={shareOnXHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#00D1FF]/35 bg-[#00D1FF]/10 px-2.5 py-2 text-xs font-bold text-cyan-200 transition hover:bg-[#00D1FF]/20 sm:col-span-1 sm:py-1.5"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>Share on X</span>
+                </a>
+              )}
               <button
                 type="button"
                 onClick={onSelectEmptyOnly}
-                className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 sm:py-1.5"
+                className="rounded-lg border border-[#14F195]/30 bg-[#14F195]/10 px-2.5 py-2 text-xs font-semibold text-[#14F195] transition hover:bg-[#14F195]/20 sm:py-1.5"
               >
                 {t.selectEmpty}
               </button>
               <button
                 type="button"
                 onClick={onSelectAllUnprotected}
-                className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 sm:py-1.5"
+                className="rounded-lg border border-[#9945FF]/35 bg-[#9945FF]/12 px-2.5 py-2 text-xs font-semibold text-purple-200 transition hover:bg-[#9945FF]/22 sm:py-1.5"
               >
                 {t.selectUnprotected}
               </button>
@@ -526,8 +545,8 @@ export function WalletScanner({
                     disabled
                       ? 'cursor-not-allowed border-slate-800 bg-slate-950/40 opacity-55'
                       : checked
-                        ? 'border-amber-500/50 bg-amber-500/10 shadow-sm shadow-amber-500/10'
-                        : 'border-white/[0.08] bg-slate-950/60 active:bg-slate-900'
+                        ? 'border-[#14F195]/45 bg-[#14F195]/[0.08] shadow-sm shadow-[#14F195]/10'
+                        : 'border-white/[0.08] bg-[#090b16]/80 active:bg-slate-900'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2.5">
@@ -537,7 +556,7 @@ export function WalletScanner({
                         checked={checked && !disabled}
                         disabled={disabled}
                         onChange={() => {}}
-                        className="h-4 w-4 shrink-0 rounded border-slate-600 bg-slate-900 accent-amber-500"
+                        className="h-4 w-4 shrink-0 rounded border-slate-600 bg-slate-900 accent-[#14F195]"
                       />
                       <div
                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
@@ -589,7 +608,7 @@ export function WalletScanner({
                     </div>
 
                     <div className="shrink-0 text-right font-mono">
-                      <div className="text-xs font-extrabold text-amber-300 tabular-nums">
+                      <div className="text-xs font-extrabold text-[#14F195] tabular-nums">
                         {formatSol(acc.lamports, true)} SOL
                       </div>
                       <div className="text-[10px] text-slate-400 tabular-nums">
@@ -681,7 +700,7 @@ export function WalletScanner({
                         disabled
                           ? 'cursor-not-allowed opacity-55'
                           : checked
-                            ? 'cursor-pointer bg-amber-500/8 hover:bg-amber-500/12'
+                            ? 'cursor-pointer bg-[#14F195]/[0.07] hover:bg-[#14F195]/[0.11]'
                             : 'cursor-pointer hover:bg-slate-900/70'
                       } ${acc.isProtected && !disabled ? 'opacity-75' : ''}`}
                     >
@@ -691,7 +710,7 @@ export function WalletScanner({
                           checked={checked && !disabled}
                           disabled={disabled}
                           onChange={() => {}}
-                          className="h-4 w-4 cursor-pointer rounded border-slate-600 bg-slate-900 accent-amber-500 disabled:cursor-not-allowed"
+                          className="h-4 w-4 cursor-pointer rounded border-slate-600 bg-slate-900 accent-[#14F195] disabled:cursor-not-allowed"
                         />
                       </td>
                       <td className="px-3 py-3">
@@ -768,7 +787,7 @@ export function WalletScanner({
                               maximumFractionDigits: 4,
                             })}
                       </td>
-                      <td className="px-3 py-3 text-right font-mono text-xs font-semibold text-amber-300">
+                      <td className="px-3 py-3 text-right font-mono text-xs font-semibold text-[#14F195]">
                         {formatSol(acc.lamports, true)} SOL
                       </td>
                       <td className="px-3 py-3 text-right">

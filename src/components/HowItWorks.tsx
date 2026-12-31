@@ -11,19 +11,19 @@ export function HowItWorks({ t }: HowItWorksProps) {
       icon: Coins,
       title: t.howStep1Title,
       desc: t.howStep1Desc,
-      color: 'text-amber-400 bg-amber-500/10 border-amber-500/25',
+      color: 'text-[#c084fc] bg-[#9945FF]/12 border-[#9945FF]/30',
     },
     {
       icon: ArrowRightLeft,
       title: t.howStep2Title,
       desc: t.howStep2Desc,
-      color: 'text-sky-400 bg-sky-500/10 border-sky-500/25',
+      color: 'text-[#00D1FF] bg-[#00D1FF]/12 border-[#00D1FF]/30',
     },
     {
       icon: ShieldCheck,
       title: t.howStep3Title,
       desc: t.howStep3Desc,
-      color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25',
+      color: 'text-[#14F195] bg-[#14F195]/12 border-[#14F195]/30',
     },
   ];
 

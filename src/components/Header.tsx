@@ -66,7 +66,7 @@ export function Header({
     SUPPORTED_LANGUAGES.find((l) => l.code === lang) ?? SUPPORTED_LANGUAGES[0];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#060911]/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#05060b]/80 backdrop-blur-xl">
       {/* Main single-row bar (never wraps awkwardly on mobile) */}
       <div className="mx-auto flex max-w-7xl flex-nowrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
         {/* Left: Brand */}
@@ -75,10 +75,10 @@ export function Header({
           onClick={() => onNavigate('sweep')}
           className="flex min-w-0 shrink-0 items-center gap-2.5 text-left transition hover:opacity-90"
         >
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-slate-950 shadow-lg shadow-amber-500/20 sm:h-10 sm:w-10">
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#9945FF] via-[#00D1FF] to-[#14F195] text-[#05060b] shadow-lg shadow-[#9945FF]/25 sm:h-10 sm:w-10">
             <Sun className="h-[18px] w-[18px] stroke-[2.5] sm:h-5 sm:w-5" />
             <span
-              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#060911] bg-emerald-400 lg:hidden"
+              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#05060b] bg-[#14F195] lg:hidden"
               aria-hidden="true"
             />
           </div>
@@ -86,7 +86,7 @@ export function Header({
             <div className="truncate text-sm font-extrabold leading-none tracking-tight text-white sm:text-base">
               {t.brandName}
             </div>
-            <div className="mt-0.5 hidden truncate text-[11px] font-medium tracking-wide text-amber-400 sm:block">
+            <div className="mt-0.5 hidden truncate text-[11px] font-medium tracking-wide text-[#14F195] sm:block">
               {t.brandTagline}
             </div>
           </div>
@@ -106,7 +106,7 @@ export function Header({
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Zap className="h-3.5 w-3.5 text-amber-400" />
+            <Zap className="h-3.5 w-3.5 text-[#14F195]" />
             <span>{v.navSweep}</span>
           </button>
           <button
@@ -114,7 +114,7 @@ export function Header({
             onClick={() => onNavigate('vision')}
             className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               activePage === 'vision'
-                ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40'
+                ? 'bg-[#9945FF]/20 text-purple-200 ring-1 ring-[#9945FF]/45'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -173,7 +173,7 @@ export function Header({
 
             {langMenuOpen && (
               <div
-                className="notranslate absolute end-0 mt-2 w-48 overflow-hidden rounded-2xl border border-white/10 bg-[#0D1322] p-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl"
+                className="notranslate absolute end-0 mt-2 w-48 overflow-hidden rounded-2xl border border-white/10 bg-[#0b0d19] p-1.5 shadow-2xl shadow-black/75 backdrop-blur-xl"
                 translate="no"
               >
                 <div className="max-h-72 space-y-0.5 overflow-y-auto">
@@ -189,8 +189,8 @@ export function Header({
                         }}
                         className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
                           active
-                            ? 'bg-amber-500/15 font-bold text-amber-300'
-                            : 'font-medium text-slate-200 hover:bg-slate-800'
+                            ? 'bg-[#9945FF]/15 font-bold text-[#14F195]'
+                            : 'font-medium text-slate-200 hover:bg-slate-800/80'
                         }`}
                       >
                         <div className="flex items-center gap-2">
@@ -199,7 +199,7 @@ export function Header({
                           </span>
                           <span>{opt.nativeName}</span>
                         </div>
-                        {active && <Check className="h-3.5 w-3.5 text-amber-300" />}
+                        {active && <Check className="h-3.5 w-3.5 text-[#14F195]" />}
                       </button>
                     );
                   })}
@@ -228,7 +228,7 @@ export function Header({
                 : 'text-slate-400'
             }`}
           >
-            <Zap className="h-3.5 w-3.5 text-amber-400" />
+            <Zap className="h-3.5 w-3.5 text-[#14F195]" />
             <span>{v.navSweep}</span>
           </button>
           <button
@@ -236,7 +236,7 @@ export function Header({
             onClick={() => onNavigate('vision')}
             className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition ${
               activePage === 'vision'
-                ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40'
+                ? 'bg-[#9945FF]/20 text-purple-200 ring-1 ring-[#9945FF]/45'
                 : 'text-slate-400'
             }`}
           >

@@ -68,7 +68,7 @@ import {
   fetchMultiChainTreasuryBalances,
   type MultiChainBalances,
 } from './lib/multichain';
-import { TreasuryProgress } from './components/TreasuryProgress';
+import { HeroBanner, TreasuryProgress } from './components/TreasuryProgress';
 import { WalletScanner } from './components/WalletScanner';
 import {
   SplitAndSweepPanel,
@@ -1028,17 +1028,10 @@ function SolarSweepApp({
           </Suspense>
         ) : (
           <>
-            <TreasuryProgress
+            <HeroBanner
               t={t}
-              network={network}
-              treasuryBalanceSol={treasuryBalanceSol}
-              demoBonusSol={demoBonusSol}
-              solPriceEur={solPriceEur}
-              extraTreasuryEur={extraTreasuryEur}
               visionCtaLabel={visionText.heroLinkCta}
               onOpenVision={() => handleNavigate('vision')}
-              quickDonationsLabel={donationsText.quickJumpBtn}
-              onJumpToDonations={handleJumpToDonations}
             />
 
         {network === 'devnet' && (
@@ -1135,6 +1128,19 @@ function SolarSweepApp({
           </div>
         </div>
 
+        <TreasuryProgress
+          t={t}
+          network={network}
+          treasuryBalanceSol={treasuryBalanceSol}
+          demoBonusSol={demoBonusSol}
+          solPriceEur={solPriceEur}
+          extraTreasuryEur={extraTreasuryEur}
+          visionCtaLabel={visionText.heroLinkCta}
+          onOpenVision={() => handleNavigate('vision')}
+          quickDonationsLabel={donationsText.quickJumpBtn}
+          onJumpToDonations={handleJumpToDonations}
+        />
+
         <Leaderboard
           t={t}
           lang={lang}
@@ -1174,11 +1180,11 @@ function SolarSweepApp({
       {/* Sticky Mobile Quick-Action Sweep Bar */}
       {activePage === 'sweep' && selectedAccounts.length > 0 && (
         <div className="fixed inset-x-3 bottom-3 z-30 lg:hidden">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-[#0B1120]/95 px-4 py-3 shadow-2xl shadow-black/80 backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#9945FF]/40 bg-[#080a14]/95 px-4 py-3 shadow-2xl shadow-black/80 backdrop-blur-xl">
             <div className="min-w-0">
               <div className="font-mono text-xs font-extrabold text-white tabular-nums">
                 {selectedAccounts.length} •{' '}
-                <span className="text-amber-300">
+                <span className="text-[#14F195]">
                   {(
                     selectedAccounts.reduce((s, a) => s + a.lamports, 0) /
                     LAMPORTS_PER_SOL
@@ -1197,7 +1203,7 @@ function SolarSweepApp({
                   .getElementById('sweep-panel')
                   ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 px-4 text-xs font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20"
+              className="solana-cta inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-extrabold text-[#05060b]"
             >
               {t.ctaSweep}
             </button>

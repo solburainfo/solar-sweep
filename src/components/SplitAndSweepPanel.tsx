@@ -133,9 +133,11 @@ export function SplitAndSweepPanel({
     Boolean(scannedAddress) &&
     connectedAddress !== scannedAddress;
 
-  const sliderBackground = `linear-gradient(to right, #f59e0b 0%, #10b981 ${
+  const sliderBackground = `linear-gradient(to right, #9945ff 0%, #00d1ff ${
+    ((splitPercent - 10) / 90) * 55
+  }%, #14f195 ${((splitPercent - 10) / 90) * 100}%, #1e293b ${
     ((splitPercent - 10) / 90) * 100
-  }%, #1e293b ${((splitPercent - 10) / 90) * 100}%, #1e293b 100%)`;
+  }%, #1e293b 100%)`;
 
   const renderPrimaryButton = () => {
     if (selectedAccounts.length === 0) {
@@ -156,7 +158,7 @@ export function SplitAndSweepPanel({
           type="button"
           onClick={onSweep}
           disabled={isSweeping}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 px-4 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:brightness-110 disabled:opacity-70"
+          className="solana-cta flex h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold text-[#05060b] disabled:opacity-70"
         >
           {isSweeping ? (
             <>
@@ -178,7 +180,7 @@ export function SplitAndSweepPanel({
         <button
           type="button"
           onClick={onRequestConnect}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:brightness-110"
+          className="solana-cta flex h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold text-[#05060b]"
         >
           <Wallet className="h-4 w-4" />
           {t.ctaConnect}
@@ -203,7 +205,7 @@ export function SplitAndSweepPanel({
         type="button"
         onClick={onSweep}
         disabled={isSweeping}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 px-4 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 disabled:opacity-70"
+        className="solana-cta flex h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold text-[#05060b] disabled:opacity-70"
       >
         {isSweeping ? (
           <>
@@ -242,8 +244,8 @@ export function SplitAndSweepPanel({
                 onClick={() => onChangeSplitPercent(preset.pct)}
                 className={`rounded-xl border p-2.5 text-center transition ${
                   active
-                    ? 'border-amber-500/70 bg-amber-500/15 text-white ring-1 ring-amber-500/30'
-                    : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                    ? 'border-[#9945FF]/70 bg-[#9945FF]/15 text-white ring-1 ring-[#9945FF]/35'
+                    : 'border-white/[0.08] bg-[#090b16] text-slate-300 hover:border-white/15'
                 }`}
               >
                 <div className="text-xs font-extrabold">{preset.label}</div>
@@ -261,7 +263,7 @@ export function SplitAndSweepPanel({
             <label htmlFor="solar-split-slider" className="text-slate-400">
               {t.customSplitLabel}
             </label>
-            <span className="font-mono font-bold text-amber-400">
+            <span className="font-mono font-bold text-[#14F195]">
               {splitPercent}% Solar / {100 - splitPercent}% You
             </span>
           </div>
@@ -354,15 +356,15 @@ export function SplitAndSweepPanel({
           <div
             className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
               projectStage === 'phase1_launch'
-                ? 'border-amber-500/25 bg-amber-500/10'
-                : 'border-emerald-500/20 bg-emerald-500/10'
+                ? 'border-[#9945FF]/30 bg-[#9945FF]/10'
+                : 'border-[#14F195]/25 bg-[#14F195]/10'
             }`}
           >
             <span
               className={`text-xs font-semibold ${
                 projectStage === 'phase1_launch'
-                  ? 'text-amber-200'
-                  : 'text-emerald-200'
+                  ? 'text-purple-200'
+                  : 'text-[#14F195]'
               }`}
             >
               {projectStage === 'phase1_launch'
@@ -372,9 +374,9 @@ export function SplitAndSweepPanel({
                   : t.summaryWattsEquivalent}
             </span>
             {projectStage === 'phase1_launch' ? (
-              <span className="flex shrink-0 items-center gap-1.5 font-mono text-sm font-extrabold text-amber-300">
+              <span className="flex shrink-0 items-center gap-1.5 font-mono text-sm font-extrabold text-[#14F195]">
                 <span>+€{solarEur.toFixed(2)}</span>
-                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold">
+                <span className="rounded bg-[#9945FF]/25 px-1.5 py-0.5 text-[9px] font-bold text-purple-200">
                   {extras.phase1Badge}
                 </span>
               </span>
@@ -519,9 +521,9 @@ export function SplitAndSweepPanel({
             <button
               type="button"
               onClick={onExportTaxCsv}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/70 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-amber-500/40 hover:text-amber-200"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#090b16] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#14F195]/40 hover:text-[#14F195]"
             >
-              <Download className="h-3.5 w-3.5 text-amber-400" />
+              <Download className="h-3.5 w-3.5 text-[#14F195]" />
               <span>
                 {v11.taxExportButton} ({historyCount})
               </span>

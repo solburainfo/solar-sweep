@@ -76,36 +76,36 @@ export function ShareCardModal({
     canvas.width = W;
     canvas.height = H;
 
-    // Background gradient
+    // Background gradient (Solana obsidian + violet/mint aurora)
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#090D16');
-    bg.addColorStop(0.55, '#111827');
-    bg.addColorStop(1, '#052E2B');
+    bg.addColorStop(0, '#05060B');
+    bg.addColorStop(0.52, '#0D0F1C');
+    bg.addColorStop(1, '#071A1C');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle solar glow circles
-    const glow1 = ctx.createRadialGradient(220, 120, 10, 220, 120, 380);
-    glow1.addColorStop(0, 'rgba(245, 158, 11, 0.25)');
-    glow1.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    // Subtle Solana glow circles
+    const glow1 = ctx.createRadialGradient(220, 120, 10, 220, 120, 420);
+    glow1.addColorStop(0, 'rgba(153, 69, 255, 0.28)');
+    glow1.addColorStop(1, 'rgba(153, 69, 255, 0)');
     ctx.fillStyle = glow1;
     ctx.fillRect(0, 0, W, H);
 
-    const glow2 = ctx.createRadialGradient(1000, 520, 10, 1000, 520, 380);
-    glow2.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
-    glow2.addColorStop(1, 'rgba(16, 185, 129, 0)');
+    const glow2 = ctx.createRadialGradient(1000, 520, 10, 1000, 520, 420);
+    glow2.addColorStop(0, 'rgba(20, 241, 149, 0.24)');
+    glow2.addColorStop(1, 'rgba(20, 241, 149, 0)');
     ctx.fillStyle = glow2;
     ctx.fillRect(0, 0, W, H);
 
     // Outer border card
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+    ctx.strokeStyle = 'rgba(153, 69, 255, 0.45)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.roundRect(36, 36, W - 72, H - 72, 28);
     ctx.stroke();
 
     // Header badge
-    ctx.fillStyle = '#F59E0B';
+    ctx.fillStyle = '#14F195';
     ctx.font = 'bold 24px Inter, Arial, sans-serif';
     ctx.fillText('☀  SOLAR SWEEP  •  DEAD COINS → LIVE WATTS', 84, 112);
 
