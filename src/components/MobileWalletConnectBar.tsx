@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   Smartphone,
+  X,
 } from 'lucide-react';
 import type { Lang } from '../i18n';
 import {
@@ -20,6 +21,7 @@ interface CopyDict {
   fewerWallets: string;
   copyLink: string;
   copied: string;
+  mwaFallback: string;
 }
 
 const EN: CopyDict = {
@@ -29,6 +31,7 @@ const EN: CopyDict = {
   fewerWallets: 'Fewer wallets',
   copyLink: 'Copy link for Jupiter Mobile / Exodus / others',
   copied: 'Link copied!',
+  mwaFallback: 'Or use standard Mobile Wallet Adapter (slower in Chrome)',
 };
 
 const HR: CopyDict = {
@@ -38,6 +41,7 @@ const HR: CopyDict = {
   fewerWallets: 'Manje novčanika',
   copyLink: 'Kopiraj link za Jupiter Mobile / Exodus / ostale',
   copied: 'Link kopiran!',
+  mwaFallback: 'Ili koristi standardni MWA (sporije u Chromeu)',
 };
 
 const DE: CopyDict = {
@@ -47,6 +51,7 @@ const DE: CopyDict = {
   fewerWallets: 'Weniger Wallets',
   copyLink: 'Link für Jupiter Mobile / Exodus / andere kopieren',
   copied: 'Link kopiert!',
+  mwaFallback: 'Oder Standard-Mobile-Wallet-Adapter nutzen',
 };
 
 const ES: CopyDict = {
@@ -56,6 +61,7 @@ const ES: CopyDict = {
   fewerWallets: 'Menos wallets',
   copyLink: 'Copiar enlace para Jupiter Mobile / Exodus / otras',
   copied: '¡Enlace copiado!',
+  mwaFallback: 'O usar Mobile Wallet Adapter estándar',
 };
 
 const FR: CopyDict = {
@@ -65,6 +71,7 @@ const FR: CopyDict = {
   fewerWallets: 'Moins de wallets',
   copyLink: 'Copier le lien (Jupiter Mobile / Exodus / autres)',
   copied: 'Lien copié !',
+  mwaFallback: 'Ou utiliser Mobile Wallet Adapter standard',
 };
 
 const DICT: Partial<Record<Lang, CopyDict>> = {
@@ -185,6 +192,132 @@ export function MobileWalletConnectBar({
           </>
         )}
       </button>
+    </div>
+  );
+}
+
+interface MobileWalletConnectModalProps {
+  open: boolean;
+  lang: Lang;
+  onClose: () => void;
+  onFallbackMwa: () => void;
+}
+
+export function MobileWalletConnectModal({
+  open,
+  lang,
+  onClose,
+  onFallbackMwa,
+}: MobileWalletConnectModalProps) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const c = DICT[lang] ?? EN;
+  const currentUrl =
+    typeof window !== 'undefined' && window.location?.href
+      ? window.location.href
+      : 'https://solbura.com/';
+  const allWallets = getMobileWalletDeepLinks(currentUrl);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(currentUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm sm:items-center"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={c.title}
+    >
+      <div
+        className="w-full max-w-md rounded-3xl border border-[#9945FF]/40 bg-[#080a14] p-4 shadow-2xl shadow-black/90"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#9945FF]/20 text-purple-200">
+              <Smartphone className="h-4 w-4 text-[#14F195]" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold text-white">{c.title}</div>
+              <p className="mt-0.5 text-xs leading-snug text-slate-300">
+                {c.desc}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.1] hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {allWallets.map((wallet, idx) => {
+            const isLastOdd =
+              allWallets.length % 2 === 1 && idx === allWallets.length - 1;
+            return (
+              <a
+                key={wallet.id}
+                href={wallet.href}
+                className={`inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${wallet.accentClass} ${
+                  isLastOdd ? 'col-span-2' : ''
+                }`}
+              >
+                <span className="truncate">{wallet.name}</span>
+                <ExternalLink className="h-3 w-3 shrink-0 opacity-80" />
+              </a>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#090b16] px-3 text-xs font-semibold text-slate-200 transition hover:border-white/20 hover:text-white"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5 text-[#14F195]" />
+              <span className="text-[#14F195]">{c.copied}</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{c.copyLink}</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={onFallbackMwa}
+          className="mt-2.5 w-full py-1.5 text-center text-[11px] text-slate-400 underline decoration-slate-600 transition hover:text-slate-200"
+        >
+          {c.mwaFallback}
+        </button>
+      </div>
     </div>
   );
 }

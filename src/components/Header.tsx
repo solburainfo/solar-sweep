@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Sun,
   Globe,
@@ -8,8 +8,11 @@ import {
   Check,
   Zap,
   Compass,
+  Wallet,
 } from 'lucide-react';
+import { useWallet } from '@solana/wallet-adapter-react';
 import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
+import { isExternalMobileBrowser } from '../lib/mobileWallet';
 import type { NetworkId } from '../config';
 import {
   SUPPORTED_LANGUAGES,
@@ -29,6 +32,7 @@ interface HeaderProps {
   activePage: AppPage;
   onNavigate: (page: AppPage) => void;
   showDevnetToggle?: boolean;
+  onRequestMobileConnect?: () => void;
 }
 
 export function Header({
@@ -40,7 +44,10 @@ export function Header({
   activePage,
   onNavigate,
   showDevnetToggle = false,
+  onRequestMobileConnect,
 }: HeaderProps) {
+  const { publicKey } = useWallet();
+  const externalMobile = useMemo(() => isExternalMobileBrowser(), []);
   const v = getVisionTranslations(lang);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -208,8 +215,19 @@ export function Header({
             )}
           </div>
 
-          {/* Wallet Multi Button */}
-          <WalletMultiButton />
+          {/* Wallet Multi Button (Express Modal on external mobile browsers) */}
+          {externalMobile && !publicKey && onRequestMobileConnect ? (
+            <button
+              type="button"
+              onClick={onRequestMobileConnect}
+              className="solana-cta inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-[#14F195]/45 px-3 text-xs font-extrabold text-[#05060b] sm:h-10 sm:px-4 sm:text-[13px]"
+            >
+              <Wallet className="h-3.5 w-3.5 shrink-0" />
+              <span>Connect</span>
+            </button>
+          ) : (
+            <WalletMultiButton />
+          )}
         </div>
       </div>
 

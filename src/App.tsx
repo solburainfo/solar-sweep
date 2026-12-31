@@ -77,7 +77,10 @@ import {
   type MultiChainBalances,
 } from './lib/multichain';
 import { HeroBanner, TreasuryProgress } from './components/TreasuryProgress';
-import { MobileWalletConnectBar } from './components/MobileWalletConnectBar';
+import {
+  MobileWalletConnectBar,
+  MobileWalletConnectModal,
+} from './components/MobileWalletConnectBar';
 import { isExternalMobileBrowser } from './lib/mobileWallet';
 import { WalletScanner } from './components/WalletScanner';
 import {
@@ -202,6 +205,15 @@ function SolarSweepApp({
   const { connection } = useConnection();
   const { publicKey, sendTransaction, signTransaction } = useWallet();
   const { setVisible: setWalletModalVisible } = useWalletModal();
+  const [mobileConnectModalOpen, setMobileConnectModalOpen] = useState(false);
+
+  const handleRequestConnect = useCallback(() => {
+    if (isExternalMobileBrowser()) {
+      setMobileConnectModalOpen(true);
+    } else {
+      setWalletModalVisible(true);
+    }
+  }, [setWalletModalVisible]);
 
   const [solPriceEur, setSolPriceEur] = useState(DEFAULT_SOL_PRICE_EUR);
   const [treasuryBalanceSol, setTreasuryBalanceSol] = useState(0);
@@ -631,7 +643,7 @@ function SolarSweepApp({
     }
 
     if (!publicKey) {
-      setWalletModalVisible(true);
+      handleRequestConnect();
       return;
     }
 
@@ -729,7 +741,7 @@ function SolarSweepApp({
     }
 
     if (!publicKey) {
-      setWalletModalVisible(true);
+      handleRequestConnect();
       return;
     }
 
@@ -802,7 +814,7 @@ function SolarSweepApp({
     }
 
     if (!publicKey) {
-      setWalletModalVisible(true);
+      handleRequestConnect();
       return;
     }
 
@@ -992,7 +1004,7 @@ function SolarSweepApp({
 
     // Real on-chain execution (Devnet or Mainnet)
     if (!publicKey) {
-      setWalletModalVisible(true);
+      handleRequestConnect();
       return;
     }
 
@@ -1233,6 +1245,7 @@ function SolarSweepApp({
         activePage={activePage}
         onNavigate={handleNavigate}
         showDevnetToggle={showDevnetToggle}
+        onRequestMobileConnect={() => setMobileConnectModalOpen(true)}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-8">
@@ -1333,7 +1346,7 @@ function SolarSweepApp({
               txSignatures={txSignatures}
               sweepError={sweepError}
               onSweep={handleSweep}
-              onRequestConnect={() => setWalletModalVisible(true)}
+              onRequestConnect={handleRequestConnect}
               relayerStatus={relayerStatus}
               sweepStatusText={sweepStatusText}
               sweepableLeftoverLamports={sweepableLeftoverLamports}
@@ -1490,15 +1503,7 @@ function SolarSweepApp({
               ) : !connectedAddress ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (isExternalMobileBrowser()) {
-                      document
-                        .getElementById('sweep-panel')
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    } else {
-                      setWalletModalVisible(true);
-                    }
-                  }}
+                  onClick={handleRequestConnect}
                   className="solana-cta inline-flex min-h-10 max-w-[46%] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-center text-xs font-extrabold leading-tight text-[#05060b] sm:px-4"
                 >
                   <Wallet className="h-3.5 w-3.5 shrink-0" />
@@ -1572,6 +1577,16 @@ function SolarSweepApp({
           />
         </Suspense>
       )}
+
+      <MobileWalletConnectModal
+        open={mobileConnectModalOpen}
+        lang={lang}
+        onClose={() => setMobileConnectModalOpen(false)}
+        onFallbackMwa={() => {
+          setMobileConnectModalOpen(false);
+          setWalletModalVisible(true);
+        }}
+      />
     </div>
   );
 }
