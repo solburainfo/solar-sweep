@@ -13,6 +13,7 @@ import {
   createAssociatedTokenAccountInstruction,
   createBurnInstruction,
   createCloseAccountInstruction,
+  createHarvestWithheldTokensToMintInstruction,
   createInitializeMint2Instruction,
   createMintToInstruction,
   getAssociatedTokenAddressSync,
@@ -61,6 +62,8 @@ export interface ScannedTokenAccount {
   isEmpty: boolean;
   isProtected: boolean;
   isFrozen?: boolean;
+  hasWithheldFee?: boolean;
+  hasExternalCloseAuthority?: boolean;
   symbol?: string;
   name?: string;
   isDemo?: boolean;
@@ -266,6 +269,7 @@ export async function scanWalletTokens(
         info?: {
           mint?: string;
           owner?: string;
+          closeAuthority?: string;
           state?: string;
           extensions?: Array<{
             extension?: string;
@@ -287,19 +291,32 @@ export async function scanWalletTokens(
       const isEmpty = amountRaw === 0n;
       const protectedMeta = PROTECTED_MINTS[info.mint];
 
-      // Frozen accounts or Token-2022 accounts with withheld transfer fees cannot be closed
-      const hasWithheldFee = Boolean(
-        info.extensions?.some((ext) => {
-          const w = ext.state?.withheldAmount;
-          return w !== undefined && Number(w) > 0;
-        })
+      const accountOwner = info.owner ?? ownerAddress;
+      const hasExternalCloseAuthority = Boolean(
+        info.closeAuthority && info.closeAuthority !== accountOwner
       );
-      const isFrozen = info.state === 'frozen' || hasWithheldFee;
+
+      // Token-2022 accounts with withheld transfer fees are unlocked via permissionless
+      // HarvestWithheldTokensToMint in the same TX. Only frozen accounts or accounts
+      // whose closeAuthority differs from the owner cannot be closed by the owner.
+      const hasWithheldFee =
+        programKind === 'token-2022' &&
+        Boolean(
+          info.extensions?.some((ext) => {
+            const w = ext.state?.withheldAmount;
+            try {
+              return w !== undefined && BigInt(String(w)) > 0n;
+            } catch {
+              return false;
+            }
+          })
+        );
+      const isFrozen = info.state === 'frozen' || hasExternalCloseAuthority;
 
       results.push({
         address: item.pubkey.toBase58(),
         mint: info.mint,
-        owner: info.owner ?? ownerAddress,
+        owner: accountOwner,
         amountRaw,
         uiAmount,
         decimals,
@@ -308,6 +325,8 @@ export async function scanWalletTokens(
         isEmpty,
         isProtected: Boolean(protectedMeta),
         isFrozen,
+        hasWithheldFee,
+        hasExternalCloseAuthority,
         symbol: protectedMeta?.symbol,
         name: protectedMeta?.name,
       });
@@ -663,7 +682,17 @@ export function buildSweepTransactions(params: {
     // Wallets like Phantom / Jupiter / Solflare inject their own priority-fee instructions,
     // and adding our own can cause DuplicateInstruction or fee conflicts.
     if (includeComputeBudget) {
-      const cuLimit = Math.min(300_000, 35_000 + chunk.length * 22_000);
+      const estimatedUnits = chunk.reduce((sum, acc) => {
+        if (acc.kind === 'nft') return sum + 50_000;
+        if (acc.kind === 'openorders') return sum + 12_000;
+        return (
+          sum +
+          5_000 +
+          (acc.amountRaw > 0n ? 5_500 : 0) +
+          (acc.hasWithheldFee && acc.programId === 'token-2022' ? 6_500 : 0)
+        );
+      }, 6_000 + 4_000);
+      const cuLimit = Math.min(250_000, Math.max(15_000, estimatedUnits));
       tx.add(
         ComputeBudgetProgram.setComputeUnitLimit({ units: cuLimit }),
         ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 50_000 })
@@ -735,6 +764,17 @@ export function buildSweepTransactions(params: {
       const programId =
         acc.programId === 'token-2022' ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
       const mintPk = new PublicKey(acc.mint);
+
+      // Harvest withheld Token-2022 transfer fees (permissionless) before closing
+      if (acc.hasWithheldFee && acc.programId === 'token-2022') {
+        tx.add(
+          createHarvestWithheldTokensToMintInstruction(
+            mintPk,
+            [accountPk],
+            TOKEN_2022_PROGRAM_ID
+          )
+        );
+      }
 
       // Burn remaining balance if non-zero (must be empty before CloseAccount)
       if (acc.amountRaw > 0n) {

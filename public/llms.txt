@@ -21,8 +21,8 @@
   - OpenBook v1 (`srmqPvymJeFKQ4zGQed1GFppgkRHL9kaELCbyksJtPX`) & Serum v3 (`9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin`): `CloseOpenOrders` (~0.0233 SOL rent, strictly empty accounts only).
   - System Program: Transparent split between user wallet and public Treasury, plus optional atomic referral (5% of Solar share, strictly capped at EUR 5 max per sweep).
 - **Read-only scanning**: Users can inspect any public Solana address without connecting a wallet.
-- **Self-sustaining Gasless Relayer**: Wallets with 0.00000 SOL can sweep dead accounts via `/api/gasless-sweep`. The server re-verifies every account on-chain, simulates the transaction, co-signs only as `feePayer`, and reimburses 0.00002 SOL atomically.
-- **Protected assets**: Major tokens (USDC, USDT, WSOL, JUP, BONK, RAY, JTO, PYTH, mSOL, JitoSOL) are protected and never auto-selected. Frozen accounts and Token-2022 accounts with withheld transfer fees are locked.
+- **Self-sustaining Gasless Relayer**: Wallets with 0.00000 SOL can sweep dead accounts via `/api/gasless-sweep`. The server re-verifies every account on-chain (filtering frozen accounts and external `closeAuthority`), simulates the transaction, dynamically tightens CU limit from `unitsConsumed` with an 8,000-lamport priority-fee cap (`<= 18,000 < 20,000` lamports total fee), enforces per-wallet/IP rate limits and a stateless 24h failed-TX circuit breaker (`25` failed TXs/24h), co-signs only as `feePayer`, and reimburses 0.00002 SOL atomically.
+- **Protected assets**: Major tokens (USDC, USDT, WSOL, JUP, BONK, RAY, JTO, PYTH, mSOL, JitoSOL) are protected and never auto-selected. Frozen accounts and accounts with an external `closeAuthority` are locked; Token-2022 accounts with withheld transfer fees are unlocked via permissionless `HarvestWithheldTokensToMint` in the same atomic transaction.
 - **15 world languages** including auto-detection and Arabic RTL layout (`EN, HR, DE, ES, FR, IT, PT, PL, TR, RU, ZH, JA, KO, AR, HI`).
 
 ## 2-Phase Public Treasury Goals

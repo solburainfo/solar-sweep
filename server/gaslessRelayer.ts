@@ -12,6 +12,7 @@ import {
   TOKEN_PROGRAM_ID,
   createBurnInstruction,
   createCloseAccountInstruction,
+  createHarvestWithheldTokensToMintInstruction,
 } from '@solana/spl-token';
 import {
   OPENBOOK_V1_PROGRAM_ID,
@@ -65,6 +66,110 @@ const MAX_LEFTOVER_SOL_CAP_LAMPORTS = 50_000_000; // 0.05 SOL safety cap for opt
 const REFERRAL_PERCENT = 5; // 5% of Solar Farm share
 const REFERRAL_MAX_EUR = 5; // Strictly capped at €5 max per sweep
 const MAX_ACCOUNTS_PER_TX = 8;
+
+// Fee & abuse-mitigation guardrails
+export const BASE_TX_FEE_TWO_SIGNERS_LAMPORTS = 10_000; // 2 signatures x 5,000 lamports
+export const MAX_RELAYER_PRIORITY_FEE_LAMPORTS = 8_000; // Strictly keeps total fee <= 18,000 < 20,000 lamports
+export const TARGET_CU_PRICE_MICROLAMPORTS = 50_000;
+const WALLET_RATE_LIMIT_MAX = 3;
+const WALLET_RATE_LIMIT_WINDOW_MS = 10 * 60_000; // 3 requests / 10 min per wallet
+const IP_RATE_LIMIT_MAX = 12;
+const IP_RATE_LIMIT_WINDOW_MS = 10 * 60_000; // 12 requests / 10 min per IP
+const MAX_DAILY_FAILED_TXS = 25; // Global 24h cap (<= 0.00045 SOL max failed-tx loss/day)
+const FAILED_TX_CACHE_TTL_MS = 60_000;
+
+const walletRateBuckets = new Map<string, number[]>();
+const ipRateBuckets = new Map<string, number[]>();
+const failedTxCache = new Map<string, { count: number; fetchedAt: number }>();
+
+export function checkSlidingWindowRateLimit(
+  bucketMap: Map<string, number[]>,
+  key: string,
+  maxRequests: number,
+  windowMs: number,
+  now = Date.now()
+): { allowed: boolean; retryAfterSec: number } {
+  const cutoff = now - windowMs;
+  if (bucketMap.size > 5000) {
+    for (const [k, tsList] of bucketMap.entries()) {
+      const pruned = tsList.filter((t) => t > cutoff);
+      if (pruned.length === 0) bucketMap.delete(k);
+      else bucketMap.set(k, pruned);
+    }
+  }
+
+  const existing = (bucketMap.get(key) ?? []).filter((t) => t > cutoff);
+  if (existing.length >= maxRequests) {
+    const oldest = existing[0] ?? now;
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+    bucketMap.set(key, existing);
+    return { allowed: false, retryAfterSec };
+  }
+
+  existing.push(now);
+  bucketMap.set(key, existing);
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+/**
+ * Dynamically tightens CU limit using simulation `unitsConsumed` (+20% + 4k CU buffer)
+ * and caps the priority fee price so total relayer cost (base + priority) stays strictly
+ * under GAS_REIMBURSE_LAMPORTS (10,000 + <= 8,000 = <= 18,000 < 20,000 lamports).
+ */
+export function computeSafeComputeBudget(params: {
+  unitsConsumed?: number | null;
+  fallbackUnits: number;
+}): { cuLimit: number; cuPriceMicroLamports: number; maxPriorityFeeLamports: number } {
+  const rawCuLimit =
+    typeof params.unitsConsumed === 'number' &&
+    Number.isFinite(params.unitsConsumed) &&
+    params.unitsConsumed > 0
+      ? Math.max(12_000, Math.ceil(params.unitsConsumed * 1.2) + 4_000)
+      : Math.max(15_000, Math.ceil(params.fallbackUnits));
+
+  const cuLimit = Math.min(250_000, rawCuLimit);
+  const maxAffordablePrice = Math.floor(
+    (MAX_RELAYER_PRIORITY_FEE_LAMPORTS * 1_000_000) / cuLimit
+  );
+  const cuPriceMicroLamports = Math.max(
+    1_000,
+    Math.min(TARGET_CU_PRICE_MICROLAMPORTS, maxAffordablePrice)
+  );
+  const maxPriorityFeeLamports = Math.ceil(
+    (cuLimit * cuPriceMicroLamports) / 1_000_000
+  );
+
+  return { cuLimit, cuPriceMicroLamports, maxPriorityFeeLamports };
+}
+
+/**
+ * Stateless global 24h failed-TX counter reading on-chain signatures for the relayer pubkey.
+ * Works consistently across all Cloudflare edge isolates without requiring external KV.
+ */
+export async function getRelayerDailyFailedTxCount(
+  connection: Connection,
+  relayerPk: PublicKey
+): Promise<number> {
+  const cacheKey = relayerPk.toBase58();
+  const cached = failedTxCache.get(cacheKey);
+  const now = Date.now();
+  if (cached && now - cached.fetchedAt < FAILED_TX_CACHE_TTL_MS) {
+    return cached.count;
+  }
+
+  try {
+    const cutoffSec = Math.floor(now / 1000) - 86_400;
+    const sigs = await connection.getSignaturesForAddress(relayerPk, { limit: 100 });
+    const count = sigs.reduce(
+      (acc, s) => (s.err !== null && (s.blockTime ?? 0) >= cutoffSec ? acc + 1 : acc),
+      0
+    );
+    failedTxCache.set(cacheKey, { count, fetchedAt: now });
+    return count;
+  } catch {
+    return cached?.count ?? 0;
+  }
+}
 
 let cachedSolPriceEur = 140;
 let cachedSolPriceAt = 0;
@@ -122,6 +227,7 @@ export interface PrepareGaslessError {
   error: string;
   relayerAddress?: string;
   relayerBalanceSol?: number;
+  retryAfterSec?: number;
 }
 
 export function parseRelayerKeypair(raw?: string): Keypair | null {
@@ -187,6 +293,7 @@ export async function prepareGaslessSweep(params: {
   splitPercent: number;
   includeLeftoverSol?: boolean;
   referrerAddress?: string;
+  clientIp?: string;
 }): Promise<PrepareGaslessResult | PrepareGaslessError> {
   const relayer = parseRelayerKeypair(params.relayerSecret);
   if (!relayer) {
@@ -239,17 +346,66 @@ export async function prepareGaslessSweep(params: {
     };
   }
 
+  const ownerStr = ownerPk.toBase58();
+  if (params.clientIp && params.clientIp.trim().length > 0) {
+    const ipLimit = checkSlidingWindowRateLimit(
+      ipRateBuckets,
+      params.clientIp.trim(),
+      IP_RATE_LIMIT_MAX,
+      IP_RATE_LIMIT_WINDOW_MS
+    );
+    if (!ipLimit.allowed) {
+      return {
+        ok: false,
+        status: 429,
+        errorCode: 'RATE_LIMITED',
+        error: `Too many gasless requests from this IP. Please retry in ${ipLimit.retryAfterSec}s.`,
+        retryAfterSec: ipLimit.retryAfterSec,
+      };
+    }
+  }
+
+  const walletLimit = checkSlidingWindowRateLimit(
+    walletRateBuckets,
+    ownerStr,
+    WALLET_RATE_LIMIT_MAX,
+    WALLET_RATE_LIMIT_WINDOW_MS
+  );
+  if (!walletLimit.allowed) {
+    return {
+      ok: false,
+      status: 429,
+      errorCode: 'RATE_LIMITED',
+      error: `Rate limit reached for this wallet (${WALLET_RATE_LIMIT_MAX} requests per 10 min). Please retry in ${walletLimit.retryAfterSec}s.`,
+      retryAfterSec: walletLimit.retryAfterSec,
+    };
+  }
+
   const requestedSet = new Set(uniqueAddresses);
   const connection = new Connection(params.rpcUrl, 'confirmed');
 
-  // Check relayer balance first
-  const relayerLamports = await connection.getBalance(relayer.publicKey, 'confirmed');
+  // Check relayer balance & global 24h failed-TX loss cap
+  const [relayerLamports, dailyFailedTxs] = await Promise.all([
+    connection.getBalance(relayer.publicKey, 'confirmed'),
+    getRelayerDailyFailedTxCount(connection, relayer.publicKey),
+  ]);
   if (relayerLamports < MIN_RELAYER_BALANCE_LAMPORTS) {
     return {
       ok: false,
       status: 503,
       errorCode: 'RELAYER_UNFUNDED',
       error: 'Gasless Relayer wallet needs SOL to cover network fees.',
+      relayerAddress: relayer.publicKey.toBase58(),
+      relayerBalanceSol: relayerLamports / LAMPORTS_PER_SOL,
+    };
+  }
+  if (dailyFailedTxs >= MAX_DAILY_FAILED_TXS) {
+    return {
+      ok: false,
+      status: 503,
+      errorCode: 'RELAYER_DAILY_CAP_REACHED',
+      error:
+        'Gasless Relayer temporarily paused after reaching its daily failed-transaction safety cap. Please try again later or use standard mode.',
       relayerAddress: relayer.publicKey.toBase58(),
       relayerBalanceSol: relayerLamports / LAMPORTS_PER_SOL,
     };
@@ -277,6 +433,7 @@ export async function prepareGaslessSweep(params: {
     lamports: number;
     programId: PublicKey;
     kind: 'token' | 'nft' | 'openorders';
+    hasWithheldFee?: boolean;
     nftMetadata?: PublicKey;
     nftMasterEdition?: PublicKey;
     nftCollectionMetadata?: PublicKey | null;
@@ -295,6 +452,8 @@ export async function prepareGaslessSweep(params: {
       const parsed = item.account.data.parsed as {
         info?: {
           mint?: string;
+          owner?: string;
+          closeAuthority?: string;
           state?: string;
           extensions?: Array<{
             state?: { withheldAmount?: number | string };
@@ -305,15 +464,26 @@ export async function prepareGaslessSweep(params: {
       const info = parsed?.info;
       if (!info?.mint || !info?.tokenAmount) continue;
 
-      const hasWithheldFee = Boolean(
-        info.extensions?.some((ext) => {
-          const w = ext.state?.withheldAmount;
-          return w !== undefined && Number(w) > 0;
-        })
+      const accountOwner = info.owner ?? ownerStr;
+      const hasExternalCloseAuthority = Boolean(
+        info.closeAuthority && info.closeAuthority !== accountOwner
       );
-      if (info.state === 'frozen' || hasWithheldFee) {
+      if (info.state === 'frozen' || hasExternalCloseAuthority) {
         continue;
       }
+
+      const hasWithheldFee =
+        programId.equals(TOKEN_2022_PROGRAM_ID) &&
+        Boolean(
+          info.extensions?.some((ext) => {
+            const w = ext.state?.withheldAmount;
+            try {
+              return w !== undefined && BigInt(String(w)) > 0n;
+            } catch {
+              return false;
+            }
+          })
+        );
 
       verified.push({
         address: addr,
@@ -323,6 +493,7 @@ export async function prepareGaslessSweep(params: {
         lamports: item.account.lamports,
         programId,
         kind: 'token',
+        hasWithheldFee,
       });
     }
   };
@@ -465,10 +636,24 @@ export async function prepareGaslessSweep(params: {
   // Server's dedicated relayer pays ONLY the tiny Solana network fee (~0.00001 SOL)
   tx.feePayer = relayer.publicKey;
 
-  const cuLimit = Math.min(300_000, 35_000 + verified.length * 22_000);
+  const fallbackCuUnits = verified.reduce((sum, acc) => {
+    if (acc.kind === 'nft') return sum + 50_000;
+    if (acc.kind === 'openorders') return sum + 12_000;
+    return (
+      sum +
+      5_000 +
+      (acc.amountRaw > 0n ? 5_500 : 0) +
+      (acc.hasWithheldFee && acc.programId.equals(TOKEN_2022_PROGRAM_ID) ? 6_500 : 0)
+    );
+  }, 6_000 + 4_000);
+  // Generous limit during simulation; tightened immediately from sim.value.unitsConsumed below
   tx.add(
-    ComputeBudgetProgram.setComputeUnitLimit({ units: cuLimit }),
-    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 50_000 })
+    ComputeBudgetProgram.setComputeUnitLimit({
+      units: Math.min(250_000, Math.max(fallbackCuUnits, 150_000)),
+    }),
+    ComputeBudgetProgram.setComputeUnitPrice({
+      microLamports: TARGET_CU_PRICE_MICROLAMPORTS,
+    })
   );
 
   // Server-enforced atomic referral calculation (5% of Solar share, max €5 cap)
@@ -562,6 +747,17 @@ export async function prepareGaslessSweep(params: {
         })
       );
       continue;
+    }
+
+    // Harvest withheld Token-2022 transfer fees (permissionless) before closing
+    if (acc.hasWithheldFee && acc.programId.equals(TOKEN_2022_PROGRAM_ID)) {
+      tx.add(
+        createHarvestWithheldTokensToMintInstruction(
+          acc.mint,
+          [accountPk],
+          TOKEN_2022_PROGRAM_ID
+        )
+      );
     }
 
     if (acc.amountRaw > 0n) {
@@ -686,6 +882,19 @@ export async function prepareGaslessSweep(params: {
         : JSON.stringify(sim.value.err),
     };
   }
+
+  // Tighten CU limit & priority fee using simulation unitsConsumed so total relayer cost
+  // (2 signatures + priority fee) stays strictly below GAS_REIMBURSE_LAMPORTS (20,000)
+  const budget = computeSafeComputeBudget({
+    unitsConsumed: sim.value.unitsConsumed,
+    fallbackUnits: fallbackCuUnits,
+  });
+  tx.instructions[0] = ComputeBudgetProgram.setComputeUnitLimit({
+    units: budget.cuLimit,
+  });
+  tx.instructions[1] = ComputeBudgetProgram.setComputeUnitPrice({
+    microLamports: budget.cuPriceMicroLamports,
+  });
 
   // Co-sign ONLY as feePayer — any tampering invalidates this Ed25519 signature!
   tx.partialSign(relayer);

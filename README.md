@@ -34,7 +34,7 @@ Anyone can inspect our real live Mainnet transactions instruction-by-instruction
 - **NFTs are never auto-selected:** spam Metaplex NFTs require manual user selection (and Programmable NFTs are skipped).
 - **Empty `OpenOrders` check:** verifies `accountFlags` (`Initialized` + `OpenOrders`) and requires both `baseTokenTotal === 0` and `quoteTokenTotal === 0`.
 - **Protected token guard:** well-known assets (`USDC`, `USDT`, `WSOL`, `JUP`, `BONK`, `RAY`, `JTO`, `PYTH`, `mSOL`, `JitoSOL`) are marked **Protected** and never auto-selected.
-- **Frozen / withheld-fee protection:** frozen accounts and Token-2022 accounts with withheld transfer fees are locked from selection.
+- **Frozen & `closeAuthority` protection:** frozen accounts and accounts whose `closeAuthority` differs from the owner are filtered and locked from selection. Token-2022 accounts with withheld transfer fees are automatically unlocked by prepending permissionless `HarvestWithheldTokensToMint` before `Burn` + `CloseAccount` in the same atomic transaction.
 - **Pre-flight simulation:** every transaction is simulated on-chain before requesting a wallet signature, and Phantom / Solflare / Backpack / Jupiter display the exact SOL delta before signing.
 - **Optional on-chain referral:** `5%` of the Solar share, strictly capped at **`€5`** max per sweep, paid atomically in the same transaction (self/treasury/relayer referrals blocked).
 
@@ -52,9 +52,10 @@ Anyone can inspect our real live Mainnet transactions instruction-by-instruction
 If a wallet holds dead tokens or NFTs but literally **`0.00000 SOL`** for network fees, the optional backend endpoint (`/api/gasless-sweep`, [`server/gaslessRelayer.ts`](server/gaslessRelayer.ts)) enables Gasless sweeps:
 
 1. Independently re-verifies every selected SPL, Token-2022, Metaplex NFT, and empty `OpenOrders` account directly on-chain (zero trust in client payloads).
-2. Simulates the transaction on-chain and rejects any failing transaction before signing.
-3. Co-signs **only as `feePayer`** and atomically reimburses `0.00002 SOL` gas from the unlocked rent in the same transaction.
-4. Any modification of the transaction invalidates the relayer's Ed25519 signature immediately.
+2. Simulates the transaction on-chain, rejects any failing transaction before signing, and dynamically tightens the CU limit from `unitsConsumed` (+20% + 4k CU buffer) with a hard `8,000`-lamport priority-fee ceiling so total relayer cost stays strictly `<= 18,000 < 20,000` lamports.
+3. Enforces per-wallet (`3 / 10 min`) & per-IP (`12 / 10 min`) sliding-window rate limits plus a stateless global 24h failed-TX circuit breaker reading on-chain signatures (pauses at `25` failed TXs/24h ≈ `0.00045 SOL` max daily loss).
+4. Co-signs **only as `feePayer`** and atomically reimburses `0.00002 SOL` gas from the unlocked rent in the same transaction.
+5. Any modification of the transaction invalidates the relayer's Ed25519 signature immediately.
 
 Private keys (`RELAYER_PRIVATE_KEY`, `SOLANA_MAINNET_RPC_URL`) live **only** in server environment variables (`.env.local` locally or Vercel Environment Variables in production) and are strictly excluded from Git via [`.gitignore`](.gitignore).
 

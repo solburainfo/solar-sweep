@@ -44,6 +44,9 @@ export const onRequestPost = async (context: PagesContext): Promise<Response> =>
     body = {};
   }
 
+  const clientIp =
+    context.request.headers.get('CF-Connecting-IP') ?? undefined;
+
   const result = await prepareGaslessSweep({
     rpcUrl,
     relayerSecret,
@@ -58,10 +61,17 @@ export const onRequestPost = async (context: PagesContext): Promise<Response> =>
       typeof body.referrerAddress === 'string'
         ? body.referrerAddress
         : undefined,
+    clientIp,
   });
+
+  const headers: Record<string, string> = {};
+  if (!result.ok && result.retryAfterSec) {
+    headers['Retry-After'] = String(result.retryAfterSec);
+  }
 
   return Response.json(result, {
     status: result.ok ? 200 : result.status,
+    headers,
   });
 };
 
