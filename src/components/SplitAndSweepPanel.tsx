@@ -21,6 +21,7 @@ import {
 import type { Lang, TranslationDict } from '../i18n';
 import { getExtrasTranslations } from '../locales/extras';
 import { getV11Translations } from '../locales/v11';
+import { getV12Translations } from '../locales/v12';
 import { formatSol, type ScannedTokenAccount } from '../lib/solana';
 import { chunkSweepAccounts } from '../lib/solanaExtensions';
 
@@ -114,15 +115,21 @@ export function SplitAndSweepPanel({
   const userEur = userSol * solPriceEur;
   const extras = getExtrasTranslations(lang);
   const v11 = getV11Translations(lang);
+  const v12 = getV12Translations(lang);
   const wattsFunded = eurToSolarWatts(solarEur); // 1 W ≈ 1.40 € for 50 kW / €70,000 target
   const txCount = chunkSweepAccounts(selectedAccounts, maxAccountsPerTx).length;
   const hasBurnInstructions = selectedAccounts.some(
-    (a) => !a.isEmpty && a.kind !== 'nft' && a.kind !== 'openorders'
+    (a) =>
+      !a.isEmpty &&
+      a.kind !== 'nft' &&
+      a.kind !== 'openorders' &&
+      a.kind !== 'stake'
   );
   const hasNftSelected = selectedAccounts.some((a) => a.kind === 'nft');
   const hasOpenOrdersSelected = selectedAccounts.some(
     (a) => a.kind === 'openorders'
   );
+  const hasStakeSelected = selectedAccounts.some((a) => a.kind === 'stake');
   const hasTokenCloseSelected = selectedAccounts.some(
     (a) => !a.kind || a.kind === 'token'
   );
@@ -134,10 +141,8 @@ export function SplitAndSweepPanel({
     connectedAddress !== scannedAddress;
 
   const sliderBackground = `linear-gradient(to right, #9945ff 0%, #00d1ff ${
-    ((splitPercent - 10) / 90) * 55
-  }%, #14f195 ${((splitPercent - 10) / 90) * 100}%, #1e293b ${
-    ((splitPercent - 10) / 90) * 100
-  }%, #1e293b 100%)`;
+    splitPercent * 0.55
+  }%, #14f195 ${splitPercent}%, #1e293b ${splitPercent}%, #1e293b 100%)`;
 
   const renderPrimaryButton = () => {
     if (selectedAccounts.length === 0) {
@@ -229,9 +234,10 @@ export function SplitAndSweepPanel({
           {t.panelTitle}
         </h2>
 
-        {/* Preset Split Buttons */}
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        {/* Preset Split Buttons (0% Free, 25%, 50%, 100%) */}
+        <div className="mt-4 grid grid-cols-4 gap-1.5">
           {[
+            { pct: 0, label: v12.preset0Label, sub: v12.preset0Sub },
             { pct: 25, label: t.splitPreset25, sub: t.splitPreset25Sub },
             { pct: 50, label: t.splitPreset50, sub: t.splitPreset50Sub },
             { pct: 100, label: t.splitPreset100, sub: t.splitPreset100Sub },
@@ -242,14 +248,18 @@ export function SplitAndSweepPanel({
                 key={preset.pct}
                 type="button"
                 onClick={() => onChangeSplitPercent(preset.pct)}
-                className={`rounded-xl border p-2.5 text-center transition ${
+                className={`rounded-xl border px-1.5 py-2 text-center transition ${
                   active
-                    ? 'border-[#9945FF]/70 bg-[#9945FF]/15 text-white ring-1 ring-[#9945FF]/35'
+                    ? preset.pct === 0
+                      ? 'border-[#14F195]/70 bg-[#14F195]/15 text-[#14F195] ring-1 ring-[#14F195]/35'
+                      : 'border-[#9945FF]/70 bg-[#9945FF]/15 text-white ring-1 ring-[#9945FF]/35'
                     : 'border-white/[0.08] bg-[#090b16] text-slate-300 hover:border-white/15'
                 }`}
               >
-                <div className="text-xs font-extrabold">{preset.label}</div>
-                <div className="mt-0.5 text-[10px] text-slate-400">
+                <div className="text-[11px] font-extrabold leading-tight">
+                  {preset.label}
+                </div>
+                <div className="mt-0.5 text-[9px] text-slate-400">
                   {preset.sub}
                 </div>
               </button>
@@ -270,7 +280,7 @@ export function SplitAndSweepPanel({
           <input
             id="solar-split-slider"
             type="range"
-            min={10}
+            min={0}
             max={100}
             step={5}
             value={splitPercent}
@@ -280,6 +290,11 @@ export function SplitAndSweepPanel({
             className="solar-slider mt-2 w-full cursor-pointer"
             style={{ background: sliderBackground }}
           />
+          {splitPercent === 0 && (
+            <div className="mt-2 rounded-lg border border-[#14F195]/30 bg-[#14F195]/10 px-2.5 py-1.5 text-center text-[11px] font-semibold text-[#14F195]">
+              {v12.zeroFeeBadge}
+            </div>
+          )}
         </div>
 
         {/* Optional opt-in leftover native SOL dust checkbox */}
@@ -437,6 +452,9 @@ export function SplitAndSweepPanel({
             )}
             {hasOpenOrdersSelected && (
               <li className="font-mono text-cyan-300/90">• {extras.inspectorOpenOrders}</li>
+            )}
+            {hasStakeSelected && (
+              <li className="font-mono text-[#14F195]">• {v12.inspectorStake}</li>
             )}
             {splitPercent > 0 && splitPercent < 100 && (
               <li className="font-mono text-amber-300/90">• {t.inspectorTransfer}</li>

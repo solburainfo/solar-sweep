@@ -153,12 +153,12 @@ export function Footer({
               </li>
               <li>
                 <a
-                  href="https://github.com/solburainfo/solar-sweep/releases/tag/v1.1.0"
+                  href="https://github.com/solburainfo/solar-sweep/releases/tag/v1.2.0"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-slate-300 transition hover:text-white"
                 >
-                  <span>Release v1.1.0</span>
+                  <span>Release v1.2.0</span>
                   <ExternalLink className="h-3 w-3 text-slate-400" />
                 </a>
               </li>

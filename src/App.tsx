@@ -9,7 +9,7 @@ import {
   WalletModalProvider,
   useWalletModal,
 } from '@solana/wallet-adapter-react-ui';
-import { PublicKey, LAMPORTS_PER_SOL, Transaction } from '@solana/web3.js';
+import { PublicKey, LAMPORTS_PER_SOL, Transaction, VersionedTransaction } from '@solana/web3.js';
 import {
   CUSTOM_RPC_STORAGE_KEY,
   DEFAULT_SOL_PRICE_EUR,
@@ -44,6 +44,13 @@ import {
   type ScannedTokenAccount,
 } from './lib/solana';
 import { chunkSweepAccounts } from './lib/solanaExtensions';
+import {
+  DEMO_CNFTS,
+  buildBurnCnftTransaction,
+  scanCompressedNfts,
+  type ScannedCnft,
+} from './lib/cnft';
+import { fetchJupiterDustQuote, fetchJupiterSwapTx } from './lib/jupiter';
 import {
   appendSweepHistory,
   downloadTaxCsv,
@@ -207,6 +214,13 @@ function SolarSweepApp({
   const [scanError, setScanError] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<ScannedTokenAccount[]>([]);
   const [selectedAddresses, setSelectedAddresses] = useState<Set<string>>(new Set());
+  const [cnfts, setCnfts] = useState<ScannedCnft[]>([]);
+  const [burningCnftId, setBurningCnftId] = useState<string | null>(null);
+  const [cnftBurnError, setCnftBurnError] = useState<string | null>(null);
+  const [cnftBurnSuccessId, setCnftBurnSuccessId] = useState<string | null>(null);
+  const [swappingMint, setSwappingMint] = useState<string | null>(null);
+  const [swapError, setSwapError] = useState<string | null>(null);
+  const [swapSuccessSig, setSwapSuccessSig] = useState<string | null>(null);
   const [safetyMode, setSafetyMode] = useState<'safe' | 'pro'>('safe');
   const [ledgerMode, setLedgerMode] = useState(false);
   const [isRevoking, setIsRevoking] = useState(false);
@@ -421,9 +435,16 @@ function SolarSweepApp({
       if (overrideAddress) setAddressInput(overrideAddress);
 
       try {
-        const found = await scanWalletTokens(connection, target);
+        const rpcUrl = getRpcEndpoint(network, customMainnetRpc);
+        const [found, foundCnfts] = await Promise.all([
+          scanWalletTokens(connection, target),
+          network === 'mainnet'
+            ? scanCompressedNfts(rpcUrl, target)
+            : Promise.resolve<ScannedCnft[]>([]),
+        ]);
         setAccounts(found);
-        // Safe default: auto-select empty accounts only (exclude frozen/uncloseable)
+        setCnfts(foundCnfts);
+        // Safe default: auto-select empty accounts only (exclude frozen/uncloseable/protected)
         const emptySet = new Set(
           found
             .filter((a) => a.isEmpty && !a.isProtected && !a.isFrozen)
@@ -438,12 +459,20 @@ function SolarSweepApp({
             : '';
         setScanError(`${t.scanError}${detail}`);
         setAccounts([]);
+        setCnfts([]);
         setSelectedAddresses(new Set());
       } finally {
         setIsScanning(false);
       }
     },
-    [addressInput, connection, t.invalidAddressError, t.scanError]
+    [
+      addressInput,
+      connection,
+      network,
+      customMainnetRpc,
+      t.invalidAddressError,
+      t.scanError,
+    ]
   );
 
   // Auto-scan when a real wallet connects
@@ -462,11 +491,16 @@ function SolarSweepApp({
     setSweepError(null);
     setRevokeError(null);
     setRevokeSuccessSig(null);
+    setCnftBurnError(null);
+    setCnftBurnSuccessId(null);
+    setSwapError(null);
+    setSwapSuccessSig(null);
     setTxSignatures([]);
     setScannedAddress('DemoWallet');
     setAddressInput('');
     setSafetyMode('safe');
     setAccounts(DEMO_TOKENS);
+    setCnfts(DEMO_CNFTS);
     // Start in Safe Mode (empty accounts & empty OpenOrders only; Pro Mode unlocks burn & NFTs)
     setSelectedAddresses(
       new Set(
@@ -484,6 +518,11 @@ function SolarSweepApp({
     setSweepError(null);
     setTxSignatures([]);
     setAccounts([]);
+    setCnfts([]);
+    setCnftBurnError(null);
+    setCnftBurnSuccessId(null);
+    setSwapError(null);
+    setSwapSuccessSig(null);
     setSelectedAddresses(new Set());
     setScannedAddress(null);
     setAddressInput('');
@@ -657,6 +696,138 @@ function SolarSweepApp({
     }
   };
 
+  const handleSwapDustToSol = async (acc: ScannedTokenAccount) => {
+    setSwapError(null);
+    setSwapSuccessSig(null);
+    if (isDemoMode) {
+      setSwappingMint(acc.mint);
+      await new Promise((resolve) => setTimeout(resolve, 650));
+      setAccounts((prev) =>
+        prev.map((a) =>
+          a.address === acc.address
+            ? {
+                ...a,
+                amountRaw: 0n,
+                uiAmount: 0,
+                isEmpty: true,
+                usdValue: 0,
+                isHighValueProtected: false,
+                isProtected: false,
+              }
+            : a
+        )
+      );
+      setSwapSuccessSig('DEMO-SWAP');
+      setSwappingMint(null);
+      return;
+    }
+
+    if (!publicKey) {
+      setWalletModalVisible(true);
+      return;
+    }
+
+    setSwappingMint(acc.mint);
+    try {
+      const quote = await fetchJupiterDustQuote({
+        inputMint: acc.mint,
+        amountRaw: acc.amountRaw,
+        slippageBps: 150,
+      });
+      const swapTxBase64 = await fetchJupiterSwapTx({
+        quoteResponse: quote,
+        userPublicKey: publicKey.toBase58(),
+      });
+      const binary = atob(swapTxBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const vtx = VersionedTransaction.deserialize(bytes);
+      const { lastValidBlockHeight } =
+        await connection.getLatestBlockhash('confirmed');
+      let sig: string;
+      if (signTransaction) {
+        const signed = await signTransaction(vtx);
+        const rawTx = signed.serialize();
+        sig = await connection.sendRawTransaction(rawTx, {
+          skipPreflight: false,
+          preflightCommitment: 'confirmed',
+          maxRetries: 0,
+        });
+        await confirmTransactionHttp(
+          connection,
+          sig,
+          lastValidBlockHeight,
+          60_000,
+          rawTx
+        );
+      } else {
+        sig = await sendTransaction(vtx, connection, {
+          preflightCommitment: 'confirmed',
+          maxRetries: 5,
+        });
+        await confirmTransactionHttp(connection, sig, lastValidBlockHeight);
+      }
+      setSwapSuccessSig(sig);
+      await handleScan(publicKey.toBase58());
+    } catch (err) {
+      console.error(err);
+      setSwapError(err instanceof Error ? err.message : 'Jupiter swap failed');
+    } finally {
+      setSwappingMint(null);
+    }
+  };
+
+  const handleBurnCnft = async (cnft: ScannedCnft) => {
+    setCnftBurnError(null);
+    setCnftBurnSuccessId(null);
+    if (isDemoMode) {
+      setBurningCnftId(cnft.id);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      setCnfts((prev) => prev.filter((c) => c.id !== cnft.id));
+      setCnftBurnSuccessId(cnft.id);
+      setBurningCnftId(null);
+      return;
+    }
+
+    if (!publicKey) {
+      setWalletModalVisible(true);
+      return;
+    }
+
+    setBurningCnftId(cnft.id);
+    try {
+      const rpcUrl = getRpcEndpoint(network, customMainnetRpc);
+      const { tx, lastValidBlockHeight } = await buildBurnCnftTransaction({
+        rpcEndpoint: rpcUrl,
+        connection,
+        owner: publicKey,
+        cnft,
+      });
+      const simErr = await simulateSweepTransaction(connection, tx);
+      if (simErr) {
+        setCnftBurnError(`${t.simulationFailedPrefix} ${simErr}`);
+        return;
+      }
+      const sig = await sendAndConfirmTransactionHttp({
+        connection,
+        tx,
+        lastValidBlockHeight,
+        signTransaction,
+        sendTransaction,
+        useCustomRpcBroadcast: network === 'mainnet',
+      });
+      setCnfts((prev) => prev.filter((c) => c.id !== cnft.id));
+      setCnftBurnSuccessId(sig);
+    } catch (err) {
+      console.error(err);
+      setCnftBurnError(err instanceof Error ? err.message : 'cNFT burn failed');
+    } finally {
+      setBurningCnftId(null);
+    }
+  };
+
   const activeHistory = isDemoMode ? sessionDemoHistory : sweepHistory;
   const handleExportTaxCsv = () => {
     downloadTaxCsv(activeHistory);
@@ -788,8 +959,12 @@ function SolarSweepApp({
         'confirmed'
       );
 
+      const hasStakeAccountSelected = selectedAccounts.some(
+        (a) => a.kind === 'stake'
+      );
       const useGaslessFlow =
         network === 'mainnet' &&
+        !hasStakeAccountSelected &&
         (nativeBalanceLamports < 20_000 ||
           (extraSolarLamports > 0 &&
             Boolean(relayerStatus?.ready) &&
@@ -1076,6 +1251,15 @@ function SolarSweepApp({
               isRevoking={isRevoking}
               revokeError={revokeError}
               revokeSuccessSig={revokeSuccessSig}
+              cnfts={cnfts}
+              onBurnCnft={handleBurnCnft}
+              burningCnftId={burningCnftId}
+              cnftBurnError={cnftBurnError}
+              cnftBurnSuccessId={cnftBurnSuccessId}
+              onSwapDustToSol={handleSwapDustToSol}
+              swappingMint={swappingMint}
+              swapError={swapError}
+              swapSuccessSig={swapSuccessSig}
             />
           </div>
 

@@ -4,6 +4,7 @@ import {
   Keypair,
   LAMPORTS_PER_SOL,
   PublicKey,
+  StakeProgram,
   SystemProgram,
   Transaction,
 } from '@solana/web3.js';
@@ -44,6 +45,7 @@ import {
   parseMetaplexMetadata,
 } from './solanaExtensions';
 import type { LeaderboardEntry } from './profile';
+import { HIGH_VALUE_PROTECT_USD, fetchTokenMarketData } from './jupiter';
 
 export interface ScannedTokenAccount {
   address: string;
@@ -54,7 +56,7 @@ export interface ScannedTokenAccount {
   decimals: number;
   lamports: number;
   programId: 'token' | 'token-2022';
-  kind?: 'token' | 'nft' | 'openorders';
+  kind?: 'token' | 'nft' | 'openorders' | 'stake';
   nftMetadata?: string;
   nftMasterEdition?: string;
   nftCollectionMetadata?: string;
@@ -62,12 +64,16 @@ export interface ScannedTokenAccount {
   openOrdersProgramId?: string;
   isEmpty: boolean;
   isProtected: boolean;
+  isHighValueProtected?: boolean;
   isFrozen?: boolean;
   hasWithheldFee?: boolean;
   hasExternalCloseAuthority?: boolean;
   delegate?: string | null;
   delegatedAmountRaw?: bigint;
   delegatedUiAmount?: number;
+  usdPrice?: number;
+  usdValue?: number;
+  logoUri?: string;
   symbol?: string;
   name?: string;
   isDemo?: boolean;
@@ -232,25 +238,35 @@ export async function scanWalletTokens(
 ): Promise<ScannedTokenAccount[]> {
   const ownerPk = new PublicKey(ownerAddress.trim());
 
-  const [classicSettled, token2022Settled, openBookSettled, serumSettled] =
-    await Promise.allSettled([
-      connection.getParsedTokenAccountsByOwner(ownerPk, { programId: TOKEN_PROGRAM_ID }),
-      connection.getParsedTokenAccountsByOwner(ownerPk, { programId: TOKEN_2022_PROGRAM_ID }),
-      connection.getProgramAccounts(OPENBOOK_V1_PROGRAM_ID, {
-        filters: [
-          { dataSize: OPEN_ORDERS_ACCOUNT_SIZE },
-          { memcmp: { offset: 45, bytes: ownerPk.toBase58() } },
-        ],
-        dataSlice: { offset: 0, length: 109 },
-      }),
-      connection.getProgramAccounts(SERUM_V3_PROGRAM_ID, {
-        filters: [
-          { dataSize: OPEN_ORDERS_ACCOUNT_SIZE },
-          { memcmp: { offset: 45, bytes: ownerPk.toBase58() } },
-        ],
-        dataSlice: { offset: 0, length: 109 },
-      }),
-    ]);
+  const [
+    classicSettled,
+    token2022Settled,
+    openBookSettled,
+    serumSettled,
+    stakeSettled,
+    epochSettled,
+  ] = await Promise.allSettled([
+    connection.getParsedTokenAccountsByOwner(ownerPk, { programId: TOKEN_PROGRAM_ID }),
+    connection.getParsedTokenAccountsByOwner(ownerPk, { programId: TOKEN_2022_PROGRAM_ID }),
+    connection.getProgramAccounts(OPENBOOK_V1_PROGRAM_ID, {
+      filters: [
+        { dataSize: OPEN_ORDERS_ACCOUNT_SIZE },
+        { memcmp: { offset: 45, bytes: ownerPk.toBase58() } },
+      ],
+      dataSlice: { offset: 0, length: 109 },
+    }),
+    connection.getProgramAccounts(SERUM_V3_PROGRAM_ID, {
+      filters: [
+        { dataSize: OPEN_ORDERS_ACCOUNT_SIZE },
+        { memcmp: { offset: 45, bytes: ownerPk.toBase58() } },
+      ],
+      dataSlice: { offset: 0, length: 109 },
+    }),
+    connection.getParsedProgramAccounts(StakeProgram.programId, {
+      filters: [{ memcmp: { offset: 44, bytes: ownerPk.toBase58() } }],
+    }),
+    connection.getEpochInfo('confirmed'),
+  ]);
 
   if (
     classicSettled.status === 'rejected' &&
@@ -446,12 +462,124 @@ export async function scanWalletTokens(
   appendOpenOrders(openBookSettled, OPENBOOK_V1_PROGRAM_ID, 'OpenBook DEX');
   appendOpenOrders(serumSettled, SERUM_V3_PROGRAM_ID, 'Serum DEX');
 
-  // Sort: Empty (OpenOrders & empty tokens, highest SOL first) → dust tokens → Spam NFTs → protected → frozen last
+  // Append strictly withdrawable native Solana Stake accounts (initialized or fully deactivated)
+  if (stakeSettled.status === 'fulfilled' && epochSettled.status === 'fulfilled') {
+    const currentEpoch = BigInt(epochSettled.value.epoch);
+    const nowUnix = BigInt(Math.floor(Date.now() / 1000));
+    const U64_MAX = BigInt('18446744073709551615');
+
+    for (const item of stakeSettled.value) {
+      const dataObj = item.account.data;
+      if (!dataObj || typeof dataObj !== 'object' || !('parsed' in dataObj)) continue;
+      const parsedStake = dataObj.parsed as {
+        type?: string;
+        info?: {
+          meta?: {
+            authorized?: { withdrawer?: string };
+            lockup?: { epoch?: number; unixTimestamp?: number };
+          };
+          stake?: {
+            delegation?: { deactivationEpoch?: string };
+          };
+        };
+      };
+      const meta = parsedStake?.info?.meta;
+      if (meta?.authorized?.withdrawer !== ownerAddress) continue;
+
+      const lockupEpoch = BigInt(meta.lockup?.epoch ?? 0);
+      const lockupTs = BigInt(meta.lockup?.unixTimestamp ?? 0);
+      if (lockupEpoch > currentEpoch || lockupTs > nowUnix) continue;
+
+      const isInitialized = parsedStake.type === 'initialized';
+      let isDeactivated = false;
+      if (parsedStake.type === 'delegated') {
+        const deactStr = parsedStake.info?.stake?.delegation?.deactivationEpoch;
+        if (deactStr) {
+          try {
+            const deactEpoch = BigInt(deactStr);
+            isDeactivated = deactEpoch < U64_MAX && deactEpoch < currentEpoch;
+          } catch {
+            isDeactivated = false;
+          }
+        }
+      }
+
+      if (!isInitialized && !isDeactivated) continue;
+      if (item.account.lamports <= 0) continue;
+
+      results.push({
+        address: item.pubkey.toBase58(),
+        mint: StakeProgram.programId.toBase58(),
+        owner: ownerAddress,
+        amountRaw: 0n,
+        uiAmount: 0,
+        decimals: 9,
+        lamports: item.account.lamports,
+        programId: 'token',
+        kind: 'stake',
+        isEmpty: true,
+        isProtected: false,
+        symbol: 'SOL STAKE',
+        name: isDeactivated ? 'Deactivated Stake Account' : 'Inactive Stake Account',
+      });
+    }
+  }
+
+  // Enrich non-empty token accounts with live Jupiter Price v3 & DexScreener logos
+  // and auto-protect any token holding worth >= $1.00
+  const marketMints = results
+    .filter(
+      (a) =>
+        !a.isEmpty &&
+        a.kind !== 'nft' &&
+        a.kind !== 'openorders' &&
+        a.kind !== 'stake'
+    )
+    .map((a) => a.mint);
+  if (marketMints.length > 0) {
+    try {
+      const marketMap = await fetchTokenMarketData(marketMints);
+      for (const acc of results) {
+        const info = marketMap.get(acc.mint);
+        if (!info) continue;
+        if (info.logoUri && !acc.logoUri) acc.logoUri = info.logoUri;
+        if (info.symbol && !acc.symbol) acc.symbol = info.symbol;
+        if (info.name && !acc.name) acc.name = info.name;
+        if (typeof info.usdPrice === 'number' && info.usdPrice > 0) {
+          acc.usdPrice = info.usdPrice;
+          if (!acc.isEmpty && acc.uiAmount > 0) {
+            acc.usdValue = info.usdPrice * acc.uiAmount;
+            if (
+              acc.kind !== 'nft' &&
+              acc.kind !== 'openorders' &&
+              acc.kind !== 'stake' &&
+              acc.usdValue >= HIGH_VALUE_PROTECT_USD
+            ) {
+              acc.isProtected = true;
+              acc.isHighValueProtected = true;
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore market enrichment glitches so scanning still succeeds
+    }
+  }
+
+  // Sort: Empty (Stake / OpenOrders / empty tokens, highest SOL first) → dust tokens → Spam NFTs → protected → frozen last
   results.sort((a, b) => {
     if (Boolean(a.isFrozen) !== Boolean(b.isFrozen)) return a.isFrozen ? 1 : -1;
     if (a.isProtected !== b.isProtected) return a.isProtected ? 1 : -1;
     const rank = (x: ScannedTokenAccount) =>
-      x.kind === 'openorders' ? 0 : x.isEmpty ? 1 : x.kind === 'nft' ? 3 : 2;
+      x.kind === 'stake'
+        ? 0
+        : x.kind === 'openorders'
+          ? 0
+          : x.isEmpty
+            ? 1
+            : x.kind === 'nft'
+              ? 3
+              : 2;
     const ra = rank(a);
     const rb = rank(b);
     if (ra !== rb) return ra - rb;
@@ -714,6 +842,7 @@ export function buildSweepTransactions(params: {
       const estimatedUnits = chunk.reduce((sum, acc) => {
         if (acc.kind === 'nft') return sum + 50_000;
         if (acc.kind === 'openorders') return sum + 12_000;
+        if (acc.kind === 'stake') return sum + 12_000;
         return (
           sum +
           5_000 +
@@ -776,6 +905,17 @@ export function buildSweepTransactions(params: {
       const routeToOwner = clampedSplit < 100 || j === ownerFallbackIdx;
       const destination = routeToOwner ? owner : treasury;
       if (routeToOwner) ownerReceivedLamports += acc.lamports;
+
+      if (acc.kind === 'stake') {
+        const withdrawTx = StakeProgram.withdraw({
+          stakePubkey: accountPk,
+          authorizedPubkey: owner,
+          toPubkey: destination,
+          lamports: acc.lamports,
+        });
+        tx.add(...withdrawTx.instructions);
+        continue;
+      }
 
       if (acc.kind === 'openorders' && acc.openOrdersMarket && acc.openOrdersProgramId) {
         tx.add(
@@ -1208,8 +1348,26 @@ export const DEMO_TOKENS: ScannedTokenAccount[] = [
     programId: 'token',
     isEmpty: false,
     isProtected: false,
+    usdPrice: 0.000134,
+    usdValue: 0.42,
     symbol: '$FROGDUST',
     name: 'Dusty Frog',
+    isDemo: true,
+  },
+  {
+    address: 'StakeInactiveDemo11111111111111111111111111',
+    mint: StakeProgram.programId.toBase58(),
+    owner: DEMO_OWNER,
+    amountRaw: 0n,
+    uiAmount: 0,
+    decimals: 9,
+    lamports: 45_000_000,
+    programId: 'token',
+    kind: 'stake',
+    isEmpty: true,
+    isProtected: false,
+    symbol: 'SOL STAKE',
+    name: 'Deactivated Stake Account',
     isDemo: true,
   },
   {
@@ -1255,6 +1413,9 @@ export const DEMO_TOKENS: ScannedTokenAccount[] = [
     programId: 'token',
     isEmpty: false,
     isProtected: true,
+    isHighValueProtected: true,
+    usdPrice: 1.0,
+    usdValue: 25.5,
     delegate: 'OldDexSpender111111111111111111111111111111',
     delegatedAmountRaw: 1_000_000_000n,
     delegatedUiAmount: 1000,

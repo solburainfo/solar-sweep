@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   ShieldAlert,
   Share2,
+  ArrowRightLeft,
+  Coins,
 } from 'lucide-react';
 import { LAMPORTS_PER_SOL } from '@solana/web3.js';
 import {
@@ -27,11 +29,15 @@ import {
 import type { Lang, TranslationDict } from '../i18n';
 import { getExtrasTranslations } from '../locales/extras';
 import { getV11Translations } from '../locales/v11';
+import { getV12Translations } from '../locales/v12';
+import type { ScannedCnft } from '../lib/cnft';
 import {
   formatSol,
   shortenAddress,
   type ScannedTokenAccount,
 } from '../lib/solana';
+
+type ScannerTab = 'all' | 'empty' | 'dust' | 'nfts' | 'defi' | 'approvals';
 
 interface WalletScannerProps {
   t: TranslationDict;
@@ -62,6 +68,15 @@ interface WalletScannerProps {
   isRevoking: boolean;
   revokeError: string | null;
   revokeSuccessSig: string | null;
+  cnfts: ScannedCnft[];
+  onBurnCnft: (cnft: ScannedCnft) => void;
+  burningCnftId: string | null;
+  cnftBurnError: string | null;
+  cnftBurnSuccessId: string | null;
+  onSwapDustToSol: (acc: ScannedTokenAccount) => void;
+  swappingMint: string | null;
+  swapError: string | null;
+  swapSuccessSig: string | null;
 }
 
 export function WalletScanner({
@@ -93,22 +108,64 @@ export function WalletScanner({
   isRevoking,
   revokeError,
   revokeSuccessSig,
+  cnfts,
+  onBurnCnft,
+  burningCnftId,
+  cnftBurnError,
+  cnftBurnSuccessId,
+  onSwapDustToSol,
+  swappingMint,
+  swapError,
+  swapSuccessSig,
 }: WalletScannerProps) {
   const extras = getExtrasTranslations(lang);
   const v11 = getV11Translations(lang);
+  const v12 = getV12Translations(lang);
   const [rpcOpen, setRpcOpen] = useState(false);
   const [rpcDraft, setRpcDraft] = useState(customMainnetRpc);
   const [rpcSavedNotice, setRpcSavedNotice] = useState(false);
+  const [activeTab, setActiveTab] = useState<ScannerTab>('all');
   const totalLockedLamports = accounts.reduce((sum, a) => sum + a.lamports, 0);
   const totalLockedSol = totalLockedLamports / LAMPORTS_PER_SOL;
-  const visibleAccounts =
-    safetyMode === 'safe'
-      ? accounts.filter((a) => a.isEmpty || a.kind === 'openorders')
-      : accounts;
-  const hiddenInSafeModeCount =
-    safetyMode === 'safe' ? accounts.length - visibleAccounts.length : 0;
+  const emptyAccounts = accounts.filter(
+    (a) => a.isEmpty && a.kind !== 'openorders' && a.kind !== 'stake'
+  );
+  const dustAccounts = accounts.filter(
+    (a) =>
+      !a.isEmpty &&
+      a.kind !== 'nft' &&
+      a.kind !== 'openorders' &&
+      a.kind !== 'stake'
+  );
+  const nftAccounts = accounts.filter((a) => a.kind === 'nft');
+  const defiAccounts = accounts.filter(
+    (a) => a.kind === 'openorders' || a.kind === 'stake'
+  );
   const delegatedAccounts = accounts.filter((a) => Boolean(a.delegate));
+
+  const visibleAccounts =
+    activeTab === 'empty'
+      ? emptyAccounts
+      : activeTab === 'dust'
+        ? dustAccounts
+        : activeTab === 'nfts'
+          ? nftAccounts
+          : activeTab === 'defi'
+            ? defiAccounts
+            : activeTab === 'approvals'
+              ? delegatedAccounts
+              : safetyMode === 'safe'
+                ? accounts.filter(
+                    (a) => a.isEmpty || a.kind === 'openorders' || a.kind === 'stake'
+                  )
+                : accounts;
+  const hiddenInSafeModeCount =
+    activeTab === 'all' && safetyMode === 'safe'
+      ? accounts.length - visibleAccounts.length
+      : 0;
   const hasNftAccounts = visibleAccounts.some((a) => a.kind === 'nft');
+  const showCnftSection =
+    cnfts.length > 0 && (activeTab === 'all' || activeTab === 'nfts');
 
   const hasNonZeroSelected = accounts.some(
     (a) => selectedAddresses.has(a.address) && !a.isEmpty
@@ -457,6 +514,72 @@ export function WalletScanner({
             </div>
           )}
 
+          {/* Category Filter Tabs */}
+          <div className="no-scrollbar mt-4 flex items-center gap-1.5 overflow-x-auto pb-1">
+            {(
+              [
+                { id: 'all', label: v12.tabAll, count: accounts.length + cnfts.length },
+                { id: 'empty', label: v12.tabEmpty, count: emptyAccounts.length },
+                { id: 'dust', label: v12.tabDust, count: dustAccounts.length },
+                { id: 'nfts', label: v12.tabNfts, count: nftAccounts.length + cnfts.length },
+                { id: 'defi', label: v12.tabDefi, count: defiAccounts.length },
+                { id: 'approvals', label: v12.tabApprovals, count: delegatedAccounts.length },
+              ] as Array<{ id: ScannerTab; label: string; count: number }>
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? 'border-[#14F195]/50 bg-[#14F195]/15 text-[#14F195]'
+                      : 'border-white/[0.08] bg-[#090b16] text-slate-400 hover:border-white/15 hover:text-slate-200'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${
+                      active
+                        ? 'bg-[#14F195]/20 text-[#14F195]'
+                        : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Swap status / error feedback */}
+          {(swapError || swapSuccessSig) && (
+            <div
+              className={`mt-3 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                swapError
+                  ? 'border-red-500/35 bg-red-500/10 text-red-200'
+                  : 'border-[#14F195]/35 bg-[#14F195]/10 text-[#14F195]'
+              }`}
+            >
+              {swapError ? (
+                <>
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-400" />
+                  <span>{swapError}</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#14F195]" />
+                  <span>
+                    {swapSuccessSig === 'DEMO-SWAP'
+                      ? v12.swapDemoSuccess
+                      : v12.swapSuccess}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Safe Mode vs Pro Mode segmented bar */}
           <div className="mt-4 flex flex-col gap-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 p-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900/90 p-1">
@@ -559,22 +682,33 @@ export function WalletScanner({
                         className="h-4 w-4 shrink-0 rounded border-slate-600 bg-slate-900 accent-[#14F195]"
                       />
                       <div
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
+                        className={`relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs font-bold ${
                           acc.isFrozen
                             ? 'bg-slate-700/40 text-slate-400'
-                            : acc.kind === 'nft'
-                              ? 'bg-purple-500/15 text-purple-300'
-                              : acc.kind === 'openorders'
-                                ? 'bg-cyan-500/15 text-cyan-300'
-                                : acc.isProtected
-                                  ? 'bg-sky-500/15 text-sky-300'
-                                  : acc.isEmpty
-                                    ? 'bg-emerald-500/15 text-emerald-300'
-                                    : 'bg-orange-500/15 text-orange-300'
+                            : acc.kind === 'stake'
+                              ? 'bg-[#14F195]/15 text-[#14F195]'
+                              : acc.kind === 'nft'
+                                ? 'bg-purple-500/15 text-purple-300'
+                                : acc.kind === 'openorders'
+                                  ? 'bg-cyan-500/15 text-cyan-300'
+                                  : acc.isProtected
+                                    ? 'bg-sky-500/15 text-sky-300'
+                                    : acc.isEmpty
+                                      ? 'bg-emerald-500/15 text-emerald-300'
+                                      : 'bg-orange-500/15 text-orange-300'
                         }`}
                       >
-                        {acc.isFrozen ? (
+                        {acc.logoUri ? (
+                          <img
+                            src={acc.logoUri}
+                            alt={acc.symbol ?? ''}
+                            className="h-full w-full object-cover"
+                            loading="lazy"
+                          />
+                        ) : acc.isFrozen ? (
                           <Lock className="h-4 w-4" />
+                        ) : acc.kind === 'stake' ? (
+                          <Coins className="h-4 w-4" />
                         ) : acc.kind === 'nft' ? (
                           <Image className="h-4 w-4" />
                         ) : acc.kind === 'openorders' ? (
@@ -621,53 +755,99 @@ export function WalletScanner({
                     </div>
                   </div>
 
-                  <div className="mt-2.5 flex items-center justify-between gap-2 pl-6">
-                    {acc.isFrozen ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-600 bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                        <Lock className="h-3 w-3" />
-                        {t.statusFrozen}
-                      </span>
-                    ) : acc.kind === 'nft' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-purple-500/35 bg-purple-500/10 px-2 py-0.5 text-[10px] font-semibold text-purple-300">
-                        <Image className="h-3 w-3" />
-                        {extras.statusNftBurn}
-                      </span>
-                    ) : acc.kind === 'openorders' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-semibold text-cyan-300">
-                        <Layers className="h-3 w-3" />
-                        {extras.statusOpenOrders}
-                      </span>
-                    ) : acc.isProtected ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                        <Shield className="h-3 w-3" />
-                        {t.statusProtected}
-                      </span>
-                    ) : acc.isEmpty ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                        {t.statusEmpty}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 text-[10px] font-semibold text-orange-300">
-                        {t.statusBurnClose}
-                      </span>
-                    )}
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pl-6">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {acc.isFrozen ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-slate-600 bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                          <Lock className="h-3 w-3" />
+                          {t.statusFrozen}
+                        </span>
+                      ) : acc.kind === 'stake' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#14F195]/40 bg-[#14F195]/10 px-2 py-0.5 text-[10px] font-semibold text-[#14F195]">
+                          <Coins className="h-3 w-3" />
+                          {v12.statusStakeWithdraw}
+                        </span>
+                      ) : acc.kind === 'nft' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-purple-500/35 bg-purple-500/10 px-2 py-0.5 text-[10px] font-semibold text-purple-300">
+                          <Image className="h-3 w-3" />
+                          {extras.statusNftBurn}
+                        </span>
+                      ) : acc.kind === 'openorders' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-semibold text-cyan-300">
+                          <Layers className="h-3 w-3" />
+                          {extras.statusOpenOrders}
+                        </span>
+                      ) : acc.isHighValueProtected ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
+                          <Shield className="h-3 w-3" />
+                          {v12.highValueProtectedBadge}
+                        </span>
+                      ) : acc.isProtected ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                          <Shield className="h-3 w-3" />
+                          {t.statusProtected}
+                        </span>
+                      ) : acc.isEmpty ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          {t.statusEmpty}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 text-[10px] font-semibold text-orange-300">
+                          {t.statusBurnClose}
+                        </span>
+                      )}
+                      {typeof acc.usdValue === 'number' && acc.usdValue > 0 && (
+                        <span className="rounded-md bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-200">
+                          {v12.marketPriceValuePrefix} ${acc.usdValue.toFixed(2)}
+                        </span>
+                      )}
+                    </div>
 
-                    {!acc.isDemo && (
-                      <a
-                        href={
-                          acc.kind === 'openorders'
-                            ? getSolscanAccountUrl(acc.address, network)
-                            : getSolscanTokenUrl(acc.mint, network)
-                        }
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-[10px] font-semibold text-slate-400 hover:text-amber-300"
-                      >
-                        Solscan
-                        <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {!acc.isEmpty &&
+                        !acc.isFrozen &&
+                        acc.kind !== 'nft' &&
+                        acc.kind !== 'openorders' &&
+                        acc.kind !== 'stake' && (
+                          <button
+                            type="button"
+                            disabled={swappingMint !== null}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSwapDustToSol(acc);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#00D1FF]/40 bg-[#00D1FF]/12 px-2 py-1 text-[10px] font-bold text-cyan-200 transition hover:bg-[#00D1FF]/22 disabled:opacity-60"
+                          >
+                            {swappingMint === acc.mint ? (
+                              <>
+                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                {v12.swappingLabel}
+                              </>
+                            ) : (
+                              <>
+                                <ArrowRightLeft className="h-2.5 w-2.5" />
+                                {v12.swapToSolButton}
+                              </>
+                            )}
+                          </button>
+                        )}
+                      {!acc.isDemo && (
+                        <a
+                          href={
+                            acc.kind === 'openorders' || acc.kind === 'stake'
+                              ? getSolscanAccountUrl(acc.address, network)
+                              : getSolscanTokenUrl(acc.mint, network)
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-[10px] font-semibold text-slate-400 hover:text-[#14F195]"
+                        >
+                          Solscan
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -716,22 +896,33 @@ export function WalletScanner({
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2">
                           <div
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xs font-bold ${
                               acc.isFrozen
                                 ? 'bg-slate-700/40 text-slate-400'
-                                : acc.kind === 'nft'
-                                  ? 'bg-purple-500/15 text-purple-300'
-                                  : acc.kind === 'openorders'
-                                    ? 'bg-cyan-500/15 text-cyan-300'
-                                    : acc.isProtected
-                                      ? 'bg-sky-500/15 text-sky-300'
-                                      : acc.isEmpty
-                                        ? 'bg-emerald-500/15 text-emerald-300'
-                                        : 'bg-orange-500/15 text-orange-300'
+                                : acc.kind === 'stake'
+                                  ? 'bg-[#14F195]/15 text-[#14F195]'
+                                  : acc.kind === 'nft'
+                                    ? 'bg-purple-500/15 text-purple-300'
+                                    : acc.kind === 'openorders'
+                                      ? 'bg-cyan-500/15 text-cyan-300'
+                                      : acc.isProtected
+                                        ? 'bg-sky-500/15 text-sky-300'
+                                        : acc.isEmpty
+                                          ? 'bg-emerald-500/15 text-emerald-300'
+                                          : 'bg-orange-500/15 text-orange-300'
                             }`}
                           >
-                            {acc.isFrozen ? (
+                            {acc.logoUri ? (
+                              <img
+                                src={acc.logoUri}
+                                alt={acc.symbol ?? ''}
+                                className="h-full w-full object-cover"
+                                loading="lazy"
+                              />
+                            ) : acc.isFrozen ? (
                               <Lock className="h-4 w-4" />
+                            ) : acc.kind === 'stake' ? (
+                              <Coins className="h-4 w-4" />
                             ) : acc.kind === 'nft' ? (
                               <Image className="h-4 w-4" />
                             ) : acc.kind === 'openorders' ? (
@@ -781,45 +972,91 @@ export function WalletScanner({
                         </div>
                       </td>
                       <td className="px-3 py-3 text-right font-mono text-xs text-slate-200">
-                        {acc.isEmpty
-                          ? '0'
-                          : acc.uiAmount.toLocaleString('en-US', {
-                              maximumFractionDigits: 4,
-                            })}
+                        <div>
+                          {acc.isEmpty
+                            ? '0'
+                            : acc.uiAmount.toLocaleString('en-US', {
+                                maximumFractionDigits: 4,
+                              })}
+                        </div>
+                        {typeof acc.usdValue === 'number' && acc.usdValue > 0 && (
+                          <div className="mt-0.5 text-[10px] font-semibold text-slate-400">
+                            {v12.marketPriceValuePrefix} ${acc.usdValue.toFixed(2)}
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-3 text-right font-mono text-xs font-semibold text-[#14F195]">
                         {formatSol(acc.lamports, true)} SOL
                       </td>
                       <td className="px-3 py-3 text-right">
-                        {acc.isFrozen ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-300">
-                            <Lock className="h-3 w-3" />
-                            {t.statusFrozen}
-                          </span>
-                        ) : acc.kind === 'nft' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-purple-500/35 bg-purple-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-purple-300">
-                            <Image className="h-3 w-3" />
-                            {extras.statusNftBurn}
-                          </span>
-                        ) : acc.kind === 'openorders' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-300">
-                            <Layers className="h-3 w-3" />
-                            {extras.statusOpenOrders}
-                          </span>
-                        ) : acc.isProtected ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300">
-                            <Shield className="h-3 w-3" />
-                            {t.statusProtected}
-                          </span>
-                        ) : acc.isEmpty ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                            {t.statusEmpty}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-orange-300">
-                            {t.statusBurnClose}
-                          </span>
-                        )}
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          {!acc.isEmpty &&
+                            !acc.isFrozen &&
+                            acc.kind !== 'nft' &&
+                            acc.kind !== 'openorders' &&
+                            acc.kind !== 'stake' && (
+                              <button
+                                type="button"
+                                disabled={swappingMint !== null}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSwapDustToSol(acc);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#00D1FF]/40 bg-[#00D1FF]/12 px-2 py-1 text-[10px] font-bold text-cyan-200 transition hover:bg-[#00D1FF]/22 disabled:opacity-60"
+                              >
+                                {swappingMint === acc.mint ? (
+                                  <>
+                                    <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                    {v12.swappingLabel}
+                                  </>
+                                ) : (
+                                  <>
+                                    <ArrowRightLeft className="h-2.5 w-2.5" />
+                                    {v12.swapToSolButton}
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          {acc.isFrozen ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-300">
+                              <Lock className="h-3 w-3" />
+                              {t.statusFrozen}
+                            </span>
+                          ) : acc.kind === 'stake' ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#14F195]/40 bg-[#14F195]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#14F195]">
+                              <Coins className="h-3 w-3" />
+                              {v12.statusStakeWithdraw}
+                            </span>
+                          ) : acc.kind === 'nft' ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-purple-500/35 bg-purple-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-purple-300">
+                              <Image className="h-3 w-3" />
+                              {extras.statusNftBurn}
+                            </span>
+                          ) : acc.kind === 'openorders' ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-300">
+                              <Layers className="h-3 w-3" />
+                              {extras.statusOpenOrders}
+                            </span>
+                          ) : acc.isHighValueProtected ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200">
+                              <Shield className="h-3 w-3" />
+                              {v12.highValueProtectedBadge}
+                            </span>
+                          ) : acc.isProtected ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300">
+                              <Shield className="h-3 w-3" />
+                              {t.statusProtected}
+                            </span>
+                          ) : acc.isEmpty ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                              {t.statusEmpty}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-orange-300">
+                              {t.statusBurnClose}
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -827,11 +1064,96 @@ export function WalletScanner({
               </tbody>
             </table>
           </div>
+          {/* Compressed Spam NFTs (cNFTs / Bubblegum) */}
+          {showCnftSection && (
+            <div className="mt-5 rounded-2xl border border-[#9945FF]/35 bg-[#9945FF]/[0.07] p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-bold text-purple-200">
+                    <Image className="h-4 w-4 text-[#c084fc]" />
+                    <span>
+                      {v12.cnftSectionTitle} ({cnfts.length})
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {v12.cnftSectionHint}
+                  </p>
+                </div>
+                <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-300">
+                  {v12.cnftNoRentBadge}
+                </span>
+              </div>
+
+              <div className="mt-3 space-y-2">
+                {cnfts.map((cnft) => (
+                  <div
+                    key={cnft.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#090b16] p-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#9945FF]/20 text-purple-200">
+                        {cnft.imageUri ? (
+                          <img
+                            src={cnft.imageUri}
+                            alt={cnft.name}
+                            className="h-full w-full object-cover"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <Image className="h-4 w-4" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold text-white">
+                          {cnft.name}
+                        </div>
+                        <div className="truncate font-mono text-[10px] text-slate-400">
+                          {cnft.collectionName || shortenAddress(cnft.id, 6)}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={burningCnftId !== null}
+                      onClick={() => onBurnCnft(cnft)}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-[11px] font-bold text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-60"
+                    >
+                      {burningCnftId === cnft.id ? (
+                        <>
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          {v12.cnftBurningLabel}
+                        </>
+                      ) : (
+                        <>
+                          <Flame className="h-3 w-3" />
+                          {v12.cnftBurnButton}
+                        </>
+                      )}
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {cnftBurnError && (
+                <div className="mt-2.5 flex items-center gap-1.5 text-xs text-red-300">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-400" />
+                  <span>{cnftBurnError}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {cnftBurnSuccessId && !showCnftSection && (
+            <div className="mt-3 flex items-center gap-1.5 text-xs text-[#14F195]">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>{v12.cnftBurnSuccess}</span>
+            </div>
+          )}
         </>
       )}
 
       {/* Empty state */}
-      {!isScanning && accounts.length === 0 && scannedAddress && !scanError && (
+      {!isScanning && accounts.length === 0 && cnfts.length === 0 && scannedAddress && !scanError && (
         <div className="mt-5 rounded-2xl border border-dashed border-slate-700 bg-slate-950/40 px-4 py-10 text-center text-sm text-slate-400">
           {t.noTokensFound}
         </div>

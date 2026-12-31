@@ -321,12 +321,12 @@ export async function prepareGaslessSweep(params: {
   }
 
   const splitPercent = Math.round(Number(params.splitPercent));
-  if (!Number.isFinite(splitPercent) || splitPercent < 10 || splitPercent > 100) {
+  if (!Number.isFinite(splitPercent) || splitPercent < 0 || splitPercent > 100) {
     return {
       ok: false,
       status: 400,
       errorCode: 'INVALID_SPLIT',
-      error: 'Split percent must be between 10 and 100.',
+      error: 'Split percent must be between 0 and 100.',
     };
   }
 
@@ -602,30 +602,53 @@ export async function prepareGaslessSweep(params: {
 
   const solarLamports = baseSolarLamports + extraSolarLamports;
 
-  if (solarLamports < MIN_TREASURY_SPLIT_LAMPORTS) {
-    return {
-      ok: false,
-      status: 400,
-      errorCode: 'SPLIT_TOO_SMALL',
-      error: `Gasless sweep requires at least ${(
-        MIN_TREASURY_SPLIT_LAMPORTS / LAMPORTS_PER_SOL
-      ).toFixed(4)} SOL routed to Solar Farm #1 to cover network fees.`,
-    };
-  }
-
-  // On Solana, a 0-SOL wallet receiving less than 890,880 lamports fails rent-exemption!
-  if (
-    splitPercent < 100 &&
-    ownerBalanceLamports - extraSolarLamports + userLamports <
+  if (splitPercent === 0 && extraSolarLamports === 0) {
+    if (totalLamports < GAS_REIMBURSE_LAMPORTS) {
+      return {
+        ok: false,
+        status: 400,
+        errorCode: 'SPLIT_TOO_SMALL',
+        error: 'Reclaimed rent is below the 0.00002 SOL gasless relayer network fee.',
+      };
+    }
+    if (
+      ownerBalanceLamports + (totalLamports - GAS_REIMBURSE_LAMPORTS) <
       SYSTEM_ACCOUNT_RENT_EXEMPT_LAMPORTS
-  ) {
-    return {
-      ok: false,
-      status: 400,
-      errorCode: 'USER_SHARE_BELOW_RENT_EXEMPT',
-      error:
-        'Because your wallet has 0 SOL, receiving a small SOL share requires at least ~0.0009 SOL to stay rent-exempt. Select more accounts or choose 100% Solar (Hero mode).',
-    };
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        errorCode: 'USER_SHARE_BELOW_RENT_EXEMPT',
+        error:
+          'Because your wallet has 0 SOL, receiving a rent refund requires at least ~0.0009 SOL to stay rent-exempt.',
+      };
+    }
+  } else {
+    if (solarLamports < MIN_TREASURY_SPLIT_LAMPORTS) {
+      return {
+        ok: false,
+        status: 400,
+        errorCode: 'SPLIT_TOO_SMALL',
+        error: `Gasless sweep requires at least ${(
+          MIN_TREASURY_SPLIT_LAMPORTS / LAMPORTS_PER_SOL
+        ).toFixed(4)} SOL routed to Solar Farm #1 to cover network fees.`,
+      };
+    }
+
+    // On Solana, a 0-SOL wallet receiving less than 890,880 lamports fails rent-exemption!
+    if (
+      splitPercent < 100 &&
+      ownerBalanceLamports - extraSolarLamports + userLamports <
+        SYSTEM_ACCOUNT_RENT_EXEMPT_LAMPORTS
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        errorCode: 'USER_SHARE_BELOW_RENT_EXEMPT',
+        error:
+          'Because your wallet has 0 SOL, receiving a small SOL share requires at least ~0.0009 SOL to stay rent-exempt. Select more accounts or choose 100% Solar (Hero mode).',
+      };
+    }
   }
 
   const { blockhash, lastValidBlockHeight } =
@@ -832,7 +855,8 @@ export async function prepareGaslessSweep(params: {
       }
     }
   } else {
-    // Reimburse Relayer gas from Solar share, pay optional referral, forward remainder to Treasury
+    // Reimburse Relayer gas (from reclaimed rent when 0%, or from Solar share when >0%),
+    // pay optional referral, forward remainder to Treasury (0 when splitPercent === 0 & no extra)
     tx.add(
       SystemProgram.transfer({
         fromPubkey: ownerPk,
@@ -840,25 +864,29 @@ export async function prepareGaslessSweep(params: {
         lamports: GAS_REIMBURSE_LAMPORTS,
       })
     );
-    if (referrerPk && referralLamports > 0) {
-      tx.add(
-        SystemProgram.transfer({
-          fromPubkey: ownerPk,
-          toPubkey: referrerPk,
-          lamports: referralLamports,
-        })
-      );
-    }
-    const treasuryNetLamports =
-      solarLamports - GAS_REIMBURSE_LAMPORTS - referralLamports;
-    if (treasuryNetLamports > 0) {
-      tx.add(
-        SystemProgram.transfer({
-          fromPubkey: ownerPk,
-          toPubkey: treasuryPk,
-          lamports: treasuryNetLamports,
-        })
-      );
+    if (solarLamports > 0) {
+      if (referrerPk && referralLamports > 0) {
+        tx.add(
+          SystemProgram.transfer({
+            fromPubkey: ownerPk,
+            toPubkey: referrerPk,
+            lamports: referralLamports,
+          })
+        );
+      }
+      const treasuryNetLamports =
+        solarLamports - GAS_REIMBURSE_LAMPORTS - referralLamports;
+      if (treasuryNetLamports > 0) {
+        tx.add(
+          SystemProgram.transfer({
+            fromPubkey: ownerPk,
+            toPubkey: treasuryPk,
+            lamports: treasuryNetLamports,
+          })
+        );
+      }
+    } else {
+      referralLamports = 0;
     }
   }
 
