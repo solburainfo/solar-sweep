@@ -643,7 +643,8 @@ function SolarSweepApp({
       }
       const { blockhash, lastValidBlockHeight } =
         await connection.getLatestBlockhash('confirmed');
-      const useDirectRpcBroadcast = network === 'mainnet';
+      const useDirectRpcBroadcast =
+        network === 'mainnet' && Boolean(customMainnetRpc.trim());
       const revokeTxs = buildRevokeTransactions({
         owner: publicKey,
         accounts: withDelegate,
@@ -749,7 +750,11 @@ function SolarSweepApp({
       const { lastValidBlockHeight } =
         await connection.getLatestBlockhash('confirmed');
       let sig: string;
-      if (signTransaction) {
+      if (
+        network === 'mainnet' &&
+        Boolean(customMainnetRpc.trim()) &&
+        signTransaction
+      ) {
         const signed = await signTransaction(vtx);
         const rawTx = signed.serialize();
         sig = await connection.sendRawTransaction(rawTx, {
@@ -818,7 +823,8 @@ function SolarSweepApp({
         lastValidBlockHeight,
         signTransaction,
         sendTransaction,
-        useCustomRpcBroadcast: network === 'mainnet',
+        useCustomRpcBroadcast:
+          network === 'mainnet' && Boolean(customMainnetRpc.trim()),
       });
       setCnfts((prev) => prev.filter((c) => c.id !== cnft.id));
       setCnftBurnSuccessId(sig);
@@ -1061,7 +1067,8 @@ function SolarSweepApp({
 
         // On Mainnet, `/api/solana-mainnet` is backed by a dedicated staked RPC (Helius),
         // so sign locally and broadcast raw TX directly with tight CU budget + rebroadcasting.
-        const useDirectRpcBroadcast = network === 'mainnet';
+        const useDirectRpcBroadcast =
+        network === 'mainnet' && Boolean(customMainnetRpc.trim());
 
         // Check referrer rent-exemption before adding a referral micro-transfer
         let validReferrerPk: PublicKey | undefined;
