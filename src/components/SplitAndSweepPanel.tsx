@@ -228,14 +228,14 @@ export function SplitAndSweepPanel({
   };
 
   return (
-    <aside id="sweep-panel" className="scroll-mt-24 lg:sticky lg:top-24">
-      <div className="enterprise-card rounded-3xl p-4 sm:p-6">
+    <aside id="sweep-panel" className="min-w-0 max-w-full scroll-mt-24 lg:sticky lg:top-24">
+      <div className="enterprise-card min-w-0 max-w-full rounded-3xl p-4 sm:p-6">
         <h2 className="text-lg font-bold text-white sm:text-xl">
           {t.panelTitle}
         </h2>
 
         {/* Preset Split Buttons (0% Free, 25%, 50%, 100%) */}
-        <div className="mt-4 grid grid-cols-4 gap-1.5">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-1.5">
           {[
             { pct: 0, label: v12.preset0Label, sub: v12.preset0Sub },
             { pct: 25, label: t.splitPreset25, sub: t.splitPreset25Sub },
@@ -269,11 +269,11 @@ export function SplitAndSweepPanel({
 
         {/* Custom Slider */}
         <div className="mt-4">
-          <div className="flex items-center justify-between text-xs">
-            <label htmlFor="solar-split-slider" className="text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
+            <label htmlFor="solar-split-slider" className="min-w-0 text-slate-400">
               {t.customSplitLabel}
             </label>
-            <span className="font-mono font-bold text-[#14F195]">
+            <span className="shrink-0 font-mono font-bold text-[#14F195]">
               {splitPercent}% Solar / {100 - splitPercent}% You
             </span>
           </div>

@@ -184,7 +184,7 @@ export function WalletScanner({
   const shareOnXHref = `https://x.com/intent/tweet?text=${encodeURIComponent(shareOnXText)}`;
 
   return (
-    <div className="enterprise-card rounded-3xl p-4 sm:p-6">
+    <div className="enterprise-card min-w-0 max-w-full overflow-hidden rounded-3xl p-3.5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-white sm:text-xl">
@@ -365,8 +365,8 @@ export function WalletScanner({
       {/* Summary & Bulk actions */}
       {accounts.length > 0 && (
         <>
-          <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#090b16]/90 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-sm text-slate-300">
+          <div className="mt-5 flex min-w-0 flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#090b16]/90 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+            <div className="min-w-0 break-words text-sm leading-snug text-slate-300">
               {t.foundSummaryPrefix}{' '}
               <span className="font-mono font-bold text-white">{accounts.length}</span>{' '}
               {t.foundSummaryMid}{' '}
@@ -378,36 +378,36 @@ export function WalletScanner({
               </span>{' '}
               {t.foundSummarySuffix}.
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
               {totalLockedSol > 0 && (
                 <a
                   href={shareOnXHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#00D1FF]/35 bg-[#00D1FF]/10 px-2.5 py-2 text-xs font-bold text-cyan-200 transition hover:bg-[#00D1FF]/20 sm:col-span-1 sm:py-1.5"
+                  className="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg border border-[#00D1FF]/35 bg-[#00D1FF]/10 px-3 py-2 text-xs font-bold text-cyan-200 transition hover:bg-[#00D1FF]/20 sm:py-1.5"
                 >
-                  <Share2 className="h-3.5 w-3.5" />
+                  <Share2 className="h-3.5 w-3.5 shrink-0" />
                   <span>Share on X</span>
                 </a>
               )}
               <button
                 type="button"
                 onClick={onSelectEmptyOnly}
-                className="rounded-lg border border-[#14F195]/30 bg-[#14F195]/10 px-2.5 py-2 text-xs font-semibold text-[#14F195] transition hover:bg-[#14F195]/20 sm:py-1.5"
+                className="min-w-0 rounded-lg border border-[#14F195]/30 bg-[#14F195]/10 px-3 py-2 text-xs font-semibold text-[#14F195] transition hover:bg-[#14F195]/20 sm:py-1.5"
               >
                 {t.selectEmpty}
               </button>
               <button
                 type="button"
                 onClick={onSelectAllUnprotected}
-                className="rounded-lg border border-[#9945FF]/35 bg-[#9945FF]/12 px-2.5 py-2 text-xs font-semibold text-purple-200 transition hover:bg-[#9945FF]/22 sm:py-1.5"
+                className="min-w-0 rounded-lg border border-[#9945FF]/35 bg-[#9945FF]/12 px-3 py-2 text-xs font-semibold text-purple-200 transition hover:bg-[#9945FF]/22 sm:py-1.5"
               >
                 {t.selectUnprotected}
               </button>
               <button
                 type="button"
                 onClick={onClearSelection}
-                className="col-span-2 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-700 sm:col-span-1 sm:py-1.5"
+                className="min-w-0 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-700 sm:py-1.5"
               >
                 {t.clearSelection}
               </button>
@@ -452,7 +452,7 @@ export function WalletScanner({
                 {delegatedAccounts.map((acc) => (
                   <div
                     key={`rev-${acc.address}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-950/75 px-3 py-2 text-xs"
+                    className="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-800/80 bg-slate-950/75 px-3 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 font-semibold text-white">
@@ -514,8 +514,8 @@ export function WalletScanner({
             </div>
           )}
 
-          {/* Category Filter Tabs */}
-          <div className="no-scrollbar mt-4 flex items-center gap-1.5 overflow-x-auto pb-1">
+          {/* Category Filter Tabs (wraps cleanly on mobile with zero horizontal blowout) */}
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: 'all', label: v12.tabAll, count: accounts.length + cnfts.length },
@@ -581,19 +581,19 @@ export function WalletScanner({
           )}
 
           {/* Safe Mode vs Pro Mode segmented bar */}
-          <div className="mt-4 flex flex-col gap-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 p-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900/90 p-1">
+          <div className="mt-4 flex min-w-0 flex-col gap-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="grid w-full grid-cols-2 rounded-xl border border-slate-800 bg-slate-900/90 p-1 sm:inline-flex sm:w-auto">
               <button
                 type="button"
                 onClick={() => onChangeSafetyMode('safe')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
                   safetyMode === 'safe'
                     ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {v11.safeModeLabel}
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{v11.safeModeLabel}</span>
                 <span className="hidden rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] sm:inline">
                   {v11.safeModeBadge}
                 </span>
@@ -601,24 +601,24 @@ export function WalletScanner({
               <button
                 type="button"
                 onClick={() => onChangeSafetyMode('pro')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
                   safetyMode === 'pro'
                     ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Flame className="h-3.5 w-3.5" />
-                {v11.proModeLabel}
+                <Flame className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{v11.proModeLabel}</span>
               </button>
             </div>
-            <p className="text-[11px] leading-snug text-slate-400 sm:text-right">
+            <p className="min-w-0 break-words text-[11px] leading-snug text-slate-400 sm:text-right">
               {safetyMode === 'safe' ? v11.safeModeHint : v11.proModeHint}
             </p>
           </div>
 
           {hiddenInSafeModeCount > 0 && (
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/8 px-3.5 py-2 text-xs text-sky-200">
-              <span>
+            <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/8 px-3.5 py-2 text-xs text-sky-200">
+              <span className="min-w-0 break-words">
                 {v11.safeModeHiddenNotice.replace(
                   '{count}',
                   String(hiddenInSafeModeCount)
@@ -755,7 +755,7 @@ export function WalletScanner({
                     </div>
                   </div>
 
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pl-6">
+                  <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {acc.isFrozen ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-slate-600 bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
@@ -1066,20 +1066,20 @@ export function WalletScanner({
           </div>
           {/* Compressed Spam NFTs (cNFTs / Bubblegum) */}
           {showCnftSection && (
-            <div className="mt-5 rounded-2xl border border-[#9945FF]/35 bg-[#9945FF]/[0.07] p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
+            <div className="mt-5 min-w-0 max-w-full rounded-2xl border border-[#9945FF]/35 bg-[#9945FF]/[0.07] p-3.5 sm:p-4">
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
                   <div className="flex items-center gap-2 text-sm font-bold text-purple-200">
-                    <Image className="h-4 w-4 text-[#c084fc]" />
-                    <span>
+                    <Image className="h-4 w-4 shrink-0 text-[#c084fc]" />
+                    <span className="min-w-0 break-words">
                       {v12.cnftSectionTitle} ({cnfts.length})
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-400">
+                  <p className="mt-0.5 break-words text-xs text-slate-400">
                     {v12.cnftSectionHint}
                   </p>
                 </div>
-                <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-300">
+                <span className="shrink-0 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-300">
                   {v12.cnftNoRentBadge}
                 </span>
               </div>
@@ -1088,7 +1088,7 @@ export function WalletScanner({
                 {cnfts.map((cnft) => (
                   <div
                     key={cnft.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#090b16] p-3"
+                    className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-white/[0.08] bg-[#090b16] p-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#9945FF]/20 text-purple-200">
@@ -1103,7 +1103,7 @@ export function WalletScanner({
                           <Image className="h-4 w-4" />
                         )}
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-bold text-white">
                           {cnft.name}
                         </div>
@@ -1116,7 +1116,7 @@ export function WalletScanner({
                       type="button"
                       disabled={burningCnftId !== null}
                       onClick={() => onBurnCnft(cnft)}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-[11px] font-bold text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-60"
+                      className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-[11px] font-bold text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-60 sm:w-auto sm:py-1.5"
                     >
                       {burningCnftId === cnft.id ? (
                         <>

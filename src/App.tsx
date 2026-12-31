@@ -1221,7 +1221,7 @@ function SolarSweepApp({
         )}
 
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-8">
+          <div className="min-w-0 lg:col-span-8">
             <WalletScanner
               t={t}
               lang={lang}
@@ -1263,7 +1263,7 @@ function SolarSweepApp({
             />
           </div>
 
-          <div className="lg:col-span-4 space-y-4">
+          <div className="min-w-0 space-y-4 lg:col-span-4">
             <SplitAndSweepPanel
               t={t}
               lang={lang}
