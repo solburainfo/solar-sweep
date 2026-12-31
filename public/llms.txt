@@ -10,6 +10,7 @@
 - [Official X (@Solbura_)](https://x.com/Solbura_): Live updates, promo cards, and on-chain verification posts.
 - [DEV Community Engineering Guide](https://dev.to/solbura/how-solana-rent-works-building-a-0-custom-contract-0-sol-gasless-wallet-cleaner-open-source-46e9): Technical breakdown of Solana rent math and the 0-SOL Gasless Relayer.
 - [Hashnode Blog & Mirror (@solbura)](https://solbura.hashnode.dev/how-solana-rent-works-building-a-0-custom-contract-0-sol-gasless-wallet-cleaner-open-source): Hashnode publication (`https://hashnode.com/@solbura`) with canonical reference to the DEV Community guide.
+- [Medium Technical Article (@solbura.info)](https://medium.com/@solbura.info/how-solana-rent-works-building-a-0-custom-contract-0-sol-gasless-wallet-cleaner-open-source-2a5e52e997e9): Medium engineering mirror including the `v1.1.0` community audit update (`https://medium.com/@solbura.info`, canonical to DEV Community).
 - [Reddit (u/solbura_)](https://www.reddit.com/user/solbura_/): Community updates and open-source audit discussions.
 - [Product Hunt Launch (SOLAR SWEEP by Solbura)](https://www.producthunt.com/products/solar-sweep-by-solbura?launch=solar-sweep-by-solbura): Official live launch page (`@solbura`: https://www.producthunt.com/@solbura).
 - [Sitemap](https://solbura.com/sitemap.xml)
