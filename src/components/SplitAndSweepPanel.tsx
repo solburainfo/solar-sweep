@@ -291,6 +291,19 @@ export function SplitAndSweepPanel({
             className="solar-slider mt-2 w-full cursor-pointer"
             style={{ background: sliderBackground }}
           />
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums">
+            <span className="text-emerald-400">
+              Solar: {formatSol(solarSol)} SOL
+            </span>
+            <span className="text-sky-300">
+              Wallet: +{formatSol(userSol)} SOL
+            </span>
+            {appliedReferralLamports > 0 && (
+              <span className="text-amber-300">
+                Ref: {formatSol(referralSol)} SOL
+              </span>
+            )}
+          </div>
           {splitPercent === 0 && (
             <div className="mt-2 rounded-lg border border-[#14F195]/30 bg-[#14F195]/10 px-2.5 py-1.5 text-center text-[11px] font-semibold text-[#14F195]">
               {v12.zeroFeeBadge}

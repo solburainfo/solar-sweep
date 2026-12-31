@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Loader2, Sparkles, Wallet, Zap } from 'lucide-react';
 import {
   ConnectionProvider,
   WalletProvider,
@@ -850,6 +851,13 @@ function SolarSweepApp({
     [accounts, selectedAddresses]
   );
 
+  const connectedAddress = publicKey?.toBase58() ?? null;
+  const isWrongWallet =
+    !isDemoMode &&
+    Boolean(connectedAddress) &&
+    Boolean(scannedAddress) &&
+    connectedAddress !== scannedAddress;
+
   // Compute safe optional leftover native SOL dust (<= 0.05 SOL only, unchecked by default)
   const sweepableLeftoverLamports = useMemo(() => {
     if (isDemoMode || !publicKey) return 0;
@@ -895,6 +903,36 @@ function SolarSweepApp({
     includeLeftoverSol,
     sweepableLeftoverLamports,
     solPriceEur,
+  ]);
+
+  const stickyBreakdown = useMemo(() => {
+    const totalLamports = selectedAccounts.reduce((s, a) => s + a.lamports, 0);
+    const baseSolarLamports = Math.floor((totalLamports * splitPercent) / 100);
+    const userLamports = totalLamports - baseSolarLamports;
+    const extraSolarLamports =
+      !isDemoMode && includeLeftoverSol && sweepableLeftoverLamports > 0
+        ? sweepableLeftoverLamports
+        : 0;
+    const solarLamports = baseSolarLamports + extraSolarLamports;
+    const appliedReferralLamports =
+      effectiveReferrer && previewReferralLamports > 0
+        ? previewReferralLamports
+        : 0;
+    const netSolarLamports = Math.max(0, solarLamports - appliedReferralLamports);
+    return {
+      totalSol: totalLamports / LAMPORTS_PER_SOL,
+      solarSol: netSolarLamports / LAMPORTS_PER_SOL,
+      userSol: userLamports / LAMPORTS_PER_SOL,
+      referralSol: appliedReferralLamports / LAMPORTS_PER_SOL,
+    };
+  }, [
+    selectedAccounts,
+    splitPercent,
+    isDemoMode,
+    includeLeftoverSol,
+    sweepableLeftoverLamports,
+    effectiveReferrer,
+    previewReferralLamports,
   ]);
 
   const handleSweep = async () => {
@@ -1377,33 +1415,125 @@ function SolarSweepApp({
       {/* Sticky Mobile Quick-Action Sweep Bar */}
       {activePage === 'sweep' && selectedAccounts.length > 0 && (
         <div className="fixed inset-x-3 bottom-3 z-30 lg:hidden">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#9945FF]/40 bg-[#080a14]/95 px-4 py-3 shadow-2xl shadow-black/80 backdrop-blur-xl">
-            <div className="min-w-0">
-              <div className="font-mono text-xs font-extrabold text-white tabular-nums">
-                {selectedAccounts.length} •{' '}
-                <span className="text-[#14F195]">
-                  {(
-                    selectedAccounts.reduce((s, a) => s + a.lamports, 0) /
-                    LAMPORTS_PER_SOL
-                  ).toFixed(4)}{' '}
-                  SOL
+          <div className="rounded-2xl border border-[#9945FF]/40 bg-[#080a14]/95 px-3.5 py-2.5 shadow-2xl shadow-black/80 backdrop-blur-xl sm:px-4 sm:py-3">
+            {sweepError && (
+              <div className="mb-2 flex items-center gap-1.5 border-b border-red-500/25 pb-2 text-[11px] text-red-200">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-400" />
+                <span className="line-clamp-2">
+                  {t.txErrorPrefix} {sweepError}
                 </span>
               </div>
-              <div className="truncate text-[10px] text-slate-400">
-                {splitPercent}% Solar / {100 - splitPercent}% Wallet
-              </div>
+            )}
+            <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  document
+                    .getElementById('sweep-panel')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="min-w-0 flex-1 text-left"
+              >
+                <div className="font-mono text-xs font-extrabold text-white tabular-nums">
+                  {selectedAccounts.length} •{' '}
+                  <span className="text-[#14F195]">
+                    {stickyBreakdown.totalSol.toFixed(4)} SOL
+                  </span>
+                </div>
+                <div className="truncate text-[10px] text-slate-400">
+                  {splitPercent}% Solar / {100 - splitPercent}% Wallet
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[10px] leading-tight tabular-nums">
+                  <span className="text-emerald-400">
+                    Solar: {stickyBreakdown.solarSol.toFixed(4)} SOL
+                  </span>
+                  <span className="text-slate-600">•</span>
+                  <span className="text-sky-300">
+                    Wallet: +{stickyBreakdown.userSol.toFixed(4)} SOL
+                  </span>
+                  {stickyBreakdown.referralSol > 0 && (
+                    <>
+                      <span className="text-slate-600">•</span>
+                      <span className="text-amber-300">
+                        Ref: {stickyBreakdown.referralSol.toFixed(4)} SOL
+                      </span>
+                    </>
+                  )}
+                </div>
+              </button>
+              {isDemoMode ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleSweep();
+                  }}
+                  disabled={isSweeping}
+                  className="solana-cta inline-flex min-h-10 max-w-[46%] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-center text-xs font-extrabold leading-tight text-[#05060b] disabled:opacity-70 sm:px-4"
+                >
+                  {isSweeping ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                      <span>{t.ctaSweeping}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t.ctaSimulate}</span>
+                    </>
+                  )}
+                </button>
+              ) : !connectedAddress ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isExternalMobileBrowser()) {
+                      document
+                        .getElementById('sweep-panel')
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    } else {
+                      setWalletModalVisible(true);
+                    }
+                  }}
+                  className="solana-cta inline-flex min-h-10 max-w-[46%] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-center text-xs font-extrabold leading-tight text-[#05060b] sm:px-4"
+                >
+                  <Wallet className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t.ctaConnect}</span>
+                </button>
+              ) : isWrongWallet ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    document
+                      .getElementById('sweep-panel')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="inline-flex min-h-10 max-w-[46%] shrink-0 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-center text-[11px] font-semibold leading-tight text-amber-300"
+                >
+                  <span className="line-clamp-2">{t.ctaWrongWallet}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleSweep();
+                  }}
+                  disabled={isSweeping}
+                  className="solana-cta inline-flex min-h-10 max-w-[46%] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-center text-xs font-extrabold leading-tight text-[#05060b] disabled:opacity-70 sm:px-4"
+                >
+                  {isSweeping ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                      <span>{sweepStatusText || t.ctaSweeping}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t.ctaSweep}</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                document
-                  .getElementById('sweep-panel')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
-              className="solana-cta inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-extrabold text-[#05060b]"
-            >
-              {t.ctaSweep}
-            </button>
           </div>
         </div>
       )}
