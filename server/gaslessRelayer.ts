@@ -142,29 +142,79 @@ export function computeSafeComputeBudget(params: {
   return { cuLimit, cuPriceMicroLamports, maxPriorityFeeLamports };
 }
 
+export const DAILY_FAILED_TX_PAGE_LIMIT = 1000;
+export const DAILY_FAILED_TX_MAX_PAGES = 10;
+
 /**
  * Stateless global 24h failed-TX counter reading on-chain signatures for the relayer pubkey.
- * Works consistently across all Cloudflare edge isolates without requiring external KV.
+ * Paginates via `before` cursor until the 24h cutoff is reached (or the failure cap is hit),
+ * so >100 TXs/24h never evicts earlier failures from the daily loss cap.
  */
 export async function getRelayerDailyFailedTxCount(
-  connection: Connection,
-  relayerPk: PublicKey
+  connection: Pick<Connection, 'getSignaturesForAddress'>,
+  relayerPk: PublicKey,
+  options?: {
+    pageLimit?: number;
+    maxPages?: number;
+    nowMs?: number;
+    bypassCache?: boolean;
+  }
 ): Promise<number> {
   const cacheKey = relayerPk.toBase58();
+  const now = options?.nowMs ?? Date.now();
   const cached = failedTxCache.get(cacheKey);
-  const now = Date.now();
-  if (cached && now - cached.fetchedAt < FAILED_TX_CACHE_TTL_MS) {
+  if (
+    !options?.bypassCache &&
+    cached &&
+    now - cached.fetchedAt < FAILED_TX_CACHE_TTL_MS
+  ) {
     return cached.count;
   }
 
+  const pageLimit = Math.max(
+    1,
+    Math.min(1000, options?.pageLimit ?? DAILY_FAILED_TX_PAGE_LIMIT)
+  );
+  const maxPages = Math.max(1, options?.maxPages ?? DAILY_FAILED_TX_MAX_PAGES);
+
   try {
     const cutoffSec = Math.floor(now / 1000) - 86_400;
-    const sigs = await connection.getSignaturesForAddress(relayerPk, { limit: 100 });
-    const count = sigs.reduce(
-      (acc, s) => (s.err !== null && (s.blockTime ?? 0) >= cutoffSec ? acc + 1 : acc),
-      0
-    );
-    failedTxCache.set(cacheKey, { count, fetchedAt: now });
+    let count = 0;
+    let before: string | undefined;
+
+    for (let page = 0; page < maxPages; page++) {
+      const sigs = await connection.getSignaturesForAddress(
+        relayerPk,
+        before ? { limit: pageLimit, before } : { limit: pageLimit }
+      );
+      if (sigs.length === 0) break;
+
+      let reachedCutoff = false;
+      for (const s of sigs) {
+        if (typeof s.blockTime === 'number' && s.blockTime < cutoffSec) {
+          reachedCutoff = true;
+          break;
+        }
+        if (s.err !== null) {
+          count++;
+          if (count >= MAX_DAILY_FAILED_TXS) {
+            break;
+          }
+        }
+      }
+
+      if (reachedCutoff || count >= MAX_DAILY_FAILED_TXS || sigs.length < pageLimit) {
+        break;
+      }
+
+      const lastSig = sigs[sigs.length - 1]?.signature;
+      if (!lastSig || lastSig === before) break;
+      before = lastSig;
+    }
+
+    if (!options?.bypassCache) {
+      failedTxCache.set(cacheKey, { count, fetchedAt: now });
+    }
     return count;
   } catch {
     return cached?.count ?? 0;
