@@ -1414,7 +1414,10 @@ function SolarSweepApp({
 
       {/* Sticky Mobile Quick-Action Sweep Bar */}
       {activePage === 'sweep' && selectedAccounts.length > 0 && (
-        <div className="fixed inset-x-3 bottom-3 z-30 lg:hidden">
+        <div
+          className="fixed inset-x-3 z-30 lg:hidden"
+          style={{ bottom: 'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))' }}
+        >
           <div className="rounded-2xl border border-[#9945FF]/40 bg-[#080a14]/95 px-3.5 py-2.5 shadow-2xl shadow-black/80 backdrop-blur-xl sm:px-4 sm:py-3">
             {sweepError && (
               <div className="mb-2 flex items-center gap-1.5 border-b border-red-500/25 pb-2 text-[11px] text-red-200">

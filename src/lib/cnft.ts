@@ -228,8 +228,50 @@ interface DasProofResult {
 }
 
 /**
- * Fetches Merkle proof via DAS `getAssetProof`, constructs a native Bubblegum `burn` TX,
- * and simulates it before returning for client wallet signature.
+ * Parses the on-chain SPL Account Compression ConcurrentMerkleTree V1 header & layout
+ * to compute the exact cached canopy depth (0 if no canopy or unrecognized layout).
+ *
+ * Layout (`@solana/spl-account-compression@0.4.1`):
+ *  - Header (56 bytes):
+ *    - 1 byte:  account discriminant (1 = Tree)
+ *    - 1 byte:  header version (0 = V1)
+ *    - 4 bytes: maxBufferSize (u32 LE)
+ *    - 4 bytes: maxDepth (u32 LE)
+ *    - 32 bytes authority, 8 bytes creationSlot, 1 byte isBatchInitialized, 5 bytes padding
+ *  - Tree core (before canopy):
+ *    - 24 bytes: sequenceNumber (u64) + activeIndex (u64) + bufferSize (u64)
+ *    - (maxBufferSize + 1) * (40 + 32 * maxDepth) bytes: changeLogs + rightMostPath
+ *  - Canopy (tail): (2^(canopyDepth + 1) - 2) * 32 bytes
+ */
+export function parseMerkleTreeCanopyDepth(data: Uint8Array): number {
+  if (data.byteLength < 56) return 0;
+  if (data[0] !== 1 || data[1] !== 0) return 0;
+
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const maxBufferSize = view.getUint32(2, true);
+  const maxDepth = view.getUint32(6, true);
+  if (maxDepth <= 0 || maxDepth > 32 || maxBufferSize <= 0 || maxBufferSize > 4096) {
+    return 0;
+  }
+
+  const canopyOffset = 56 + 24 + (maxBufferSize + 1) * (40 + 32 * maxDepth);
+  const canopyByteLength = data.byteLength - canopyOffset;
+  if (canopyByteLength <= 0 || canopyByteLength % 32 !== 0) return 0;
+
+  const rawDepth = Math.log2(canopyByteLength / 32 + 2) - 1;
+  if (!Number.isFinite(rawDepth) || rawDepth <= 0) return 0;
+
+  const canopyDepth = Math.round(rawDepth);
+  const expectedBytes = (2 ** (canopyDepth + 1) - 2) * 32;
+  if (expectedBytes !== canopyByteLength) return 0;
+
+  return Math.min(canopyDepth, maxDepth);
+}
+
+/**
+ * Fetches Merkle proof via DAS `getAssetProof`, trims cached on-chain canopy nodes
+ * from the tree account so deep trees stay under Solana's 1232-byte TX limit,
+ * and constructs a native Bubblegum `burn` TX.
  */
 export async function buildBurnCnftTransaction(params: {
   rpcEndpoint: string;
@@ -237,16 +279,26 @@ export async function buildBurnCnftTransaction(params: {
   owner: PublicKey;
   cnft: ScannedCnft;
 }): Promise<{ tx: Transaction; lastValidBlockHeight: number }> {
-  const res = await fetch(params.rpcEndpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 'solbura-cnft-proof',
-      method: 'getAssetProof',
-      params: { id: params.cnft.id },
-    }),
-  });
+  const merkleTreePk = new PublicKey(params.cnft.tree);
+
+  const [res, treeAccountInfo, { blockhash, lastValidBlockHeight }] =
+    await Promise.all([
+      fetch(params.rpcEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 'solbura-cnft-proof',
+          method: 'getAssetProof',
+          params: { id: params.cnft.id },
+        }),
+      }),
+      params.connection
+        .getAccountInfo(merkleTreePk, 'confirmed')
+        .catch(() => null),
+      params.connection.getLatestBlockhash('confirmed'),
+    ]);
+
   if (!res.ok) {
     throw new Error(`Failed to fetch cNFT Merkle proof (HTTP ${res.status}).`);
   }
@@ -263,23 +315,50 @@ export async function buildBurnCnftTransaction(params: {
   const creatorHashBytes = new PublicKey(params.cnft.creatorHash).toBytes();
   const proofAccounts = json.result.proof.map((p) => new PublicKey(p));
 
+  const canopyDepth = treeAccountInfo?.data
+    ? parseMerkleTreeCanopyDepth(treeAccountInfo.data)
+    : 0;
+  const trimmedProof =
+    canopyDepth > 0
+      ? proofAccounts.slice(0, Math.max(0, proofAccounts.length - canopyDepth))
+      : proofAccounts;
+
   const burnIx = buildBubblegumBurnInstruction({
     owner: params.owner,
-    merkleTree: new PublicKey(params.cnft.tree),
+    merkleTree: merkleTreePk,
     rootBytes,
     dataHashBytes,
     creatorHashBytes,
     nonce: params.cnft.leafId,
     index: params.cnft.leafId,
-    proofAccounts,
+    proofAccounts: trimmedProof,
   });
 
-  const { blockhash, lastValidBlockHeight } =
-    await params.connection.getLatestBlockhash('confirmed');
   const tx = new Transaction();
   tx.recentBlockhash = blockhash;
   tx.feePayer = params.owner;
   tx.add(burnIx);
+
+  let serializedSize = 0;
+  try {
+    serializedSize = tx.serialize({
+      requireAllSignatures: false,
+      verifySignatures: false,
+    }).length;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('Transaction too large')) {
+      throw new Error(
+        `This cNFT Merkle tree (depth ${proofAccounts.length}, canopy ${canopyDepth}) exceeds Solana's 1232-byte transaction limit (${msg}).`
+      );
+    }
+    throw err;
+  }
+  if (serializedSize > 1232) {
+    throw new Error(
+      `This cNFT Merkle tree (depth ${proofAccounts.length}, canopy ${canopyDepth}) produces a ${serializedSize}-byte transaction (Solana limit is 1232 bytes).`
+    );
+  }
 
   return { tx, lastValidBlockHeight };
 }
