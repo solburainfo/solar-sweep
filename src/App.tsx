@@ -29,6 +29,7 @@ import {
 } from './i18n';
 import {
   DEMO_TOKENS,
+  buildRevokeTransactions,
   buildSweepTransactions,
   computeReferralLamports,
   confirmTransactionHttp,
@@ -43,6 +44,12 @@ import {
   type ScannedTokenAccount,
 } from './lib/solana';
 import { chunkSweepAccounts } from './lib/solanaExtensions';
+import {
+  appendSweepHistory,
+  downloadTaxCsv,
+  loadSweepHistory,
+  type SweepHistoryRecord,
+} from './lib/csvExport';
 import {
   addLeaderboardEntry,
   loadLeaderboard,
@@ -200,6 +207,18 @@ function SolarSweepApp({
   const [scanError, setScanError] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<ScannedTokenAccount[]>([]);
   const [selectedAddresses, setSelectedAddresses] = useState<Set<string>>(new Set());
+  const [safetyMode, setSafetyMode] = useState<'safe' | 'pro'>('safe');
+  const [ledgerMode, setLedgerMode] = useState(false);
+  const [isRevoking, setIsRevoking] = useState(false);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [revokeSuccessSig, setRevokeSuccessSig] = useState<string | null>(null);
+  const [sweepHistory, setSweepHistory] = useState<SweepHistoryRecord[]>(() =>
+    loadSweepHistory()
+  );
+  const [sessionDemoHistory, setSessionDemoHistory] = useState<
+    SweepHistoryRecord[]
+  >([]);
+  const effectiveMaxAccountsPerTx = ledgerMode ? 4 : MAX_ACCOUNTS_PER_TX;
 
   const [splitPercent, setSplitPercent] = useState(25);
   const [isSweeping, setIsSweeping] = useState(false);
@@ -441,16 +460,19 @@ function SolarSweepApp({
     setIsDemoMode(true);
     setScanError(null);
     setSweepError(null);
+    setRevokeError(null);
+    setRevokeSuccessSig(null);
     setTxSignatures([]);
     setScannedAddress('DemoWallet');
     setAddressInput('');
+    setSafetyMode('safe');
     setAccounts(DEMO_TOKENS);
-    // Select all unprotected dead tokens & empty OpenOrders in demo mode (keep NFTs manual opt-in)
+    // Start in Safe Mode (empty accounts & empty OpenOrders only; Pro Mode unlocks burn & NFTs)
     setSelectedAddresses(
       new Set(
-        DEMO_TOKENS.filter((a) => !a.isProtected && a.kind !== 'nft').map(
-          (a) => a.address
-        )
+        DEMO_TOKENS.filter(
+          (a) => a.isEmpty && !a.isProtected && !a.isFrozen
+        ).map((a) => a.address)
       )
     );
   };
@@ -491,14 +513,153 @@ function SolarSweepApp({
     );
   };
 
+  const handleChangeSafetyMode = (nextMode: 'safe' | 'pro') => {
+    setSafetyMode(nextMode);
+    if (nextMode === 'safe') {
+      // Guarantee 0% chance of burning non-empty tokens or NFTs in Safe Mode
+      setSelectedAddresses(
+        (prev) =>
+          new Set(
+            accounts
+              .filter(
+                (a) =>
+                  prev.has(a.address) &&
+                  a.isEmpty &&
+                  !a.isProtected &&
+                  !a.isFrozen
+              )
+              .map((a) => a.address)
+          )
+      );
+    }
+  };
+
   const handleSelectAllUnprotected = () => {
     setSelectedAddresses(
       new Set(
         accounts
-          .filter((a) => !a.isProtected && !a.isFrozen && a.kind !== 'nft')
+          .filter((a) => {
+            if (a.isProtected || a.isFrozen || a.kind === 'nft') return false;
+            return safetyMode === 'safe' ? a.isEmpty : true;
+          })
           .map((a) => a.address)
       )
     );
+  };
+
+  const handleRevokeApprovals = async (targets: ScannedTokenAccount[]) => {
+    const withDelegate = targets.filter((a) => Boolean(a.delegate));
+    if (withDelegate.length === 0) return;
+    setRevokeError(null);
+    setRevokeSuccessSig(null);
+
+    if (isDemoMode) {
+      setIsRevoking(true);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const targetSet = new Set(withDelegate.map((a) => a.address));
+      setAccounts((prev) =>
+        prev.map((a) =>
+          targetSet.has(a.address)
+            ? { ...a, delegate: null, delegatedAmountRaw: 0n, delegatedUiAmount: 0 }
+            : a
+        )
+      );
+      setSessionDemoHistory((prev) => [
+        {
+          timestampIso: new Date().toISOString(),
+          network,
+          walletAddress: 'DemoWallet',
+          txSignatures: ['DEMO-REVOKE'],
+          accountsClosed: withDelegate.length,
+          totalReclaimedSol: 0,
+          userReceivedSol: 0,
+          solarSupportSol: 0,
+          referralSol: 0,
+          solPriceEur,
+          mode: 'revoke',
+          isDemo: true,
+        },
+        ...prev,
+      ]);
+      setRevokeSuccessSig('DEMO-REVOKED');
+      setIsRevoking(false);
+      return;
+    }
+
+    if (!publicKey) {
+      setWalletModalVisible(true);
+      return;
+    }
+
+    setIsRevoking(true);
+    try {
+      const bal = await connection.getBalance(publicKey, 'confirmed');
+      if (bal < 10_000) {
+        setRevokeError(
+          `${t.insufficientGasError} (${(bal / LAMPORTS_PER_SOL).toFixed(5)} SOL)`
+        );
+        return;
+      }
+      const { blockhash, lastValidBlockHeight } =
+        await connection.getLatestBlockhash('confirmed');
+      const useDirectRpcBroadcast = network === 'mainnet';
+      const revokeTxs = buildRevokeTransactions({
+        owner: publicKey,
+        accounts: withDelegate,
+        blockhash,
+        maxAccountsPerTx: effectiveMaxAccountsPerTx,
+        includeComputeBudget: useDirectRpcBroadcast,
+      });
+
+      for (const tx of revokeTxs) {
+        const simErr = await simulateSweepTransaction(connection, tx);
+        if (simErr) {
+          setRevokeError(`${t.simulationFailedPrefix} ${simErr}`);
+          return;
+        }
+      }
+
+      const sigs: string[] = [];
+      for (const tx of revokeTxs) {
+        const sig = await sendAndConfirmTransactionHttp({
+          connection,
+          tx,
+          lastValidBlockHeight,
+          signTransaction,
+          sendTransaction,
+          useCustomRpcBroadcast: useDirectRpcBroadcast,
+        });
+        sigs.push(sig);
+      }
+
+      setRevokeSuccessSig(sigs[0] ?? 'OK');
+      setSweepHistory(
+        appendSweepHistory({
+          timestampIso: new Date().toISOString(),
+          network,
+          walletAddress: publicKey.toBase58(),
+          txSignatures: sigs,
+          accountsClosed: withDelegate.length,
+          totalReclaimedSol: 0,
+          userReceivedSol: 0,
+          solarSupportSol: 0,
+          referralSol: 0,
+          solPriceEur,
+          mode: 'revoke',
+        })
+      );
+      await handleScan(publicKey.toBase58());
+    } catch (err) {
+      console.error(err);
+      setRevokeError(err instanceof Error ? err.message : 'Revoke rejected');
+    } finally {
+      setIsRevoking(false);
+    }
+  };
+
+  const activeHistory = isDemoMode ? sessionDemoHistory : sweepHistory;
+  const handleExportTaxCsv = () => {
+    downloadTaxCsv(activeHistory);
   };
 
   const handleClearSelection = () => {
@@ -580,6 +741,23 @@ function SolarSweepApp({
       await new Promise((resolve) => setTimeout(resolve, 900));
       setIsSweeping(false);
       setDemoBonusSol((prev) => prev + solarSol);
+      setSessionDemoHistory((prev) => [
+        {
+          timestampIso: new Date().toISOString(),
+          network,
+          walletAddress: 'DemoWallet',
+          txSignatures: ['DEMO'],
+          accountsClosed: selectedAccounts.length,
+          totalReclaimedSol: totalSol,
+          userReceivedSol: userSol,
+          solarSupportSol: solarSol,
+          referralSol: 0,
+          solPriceEur,
+          mode: 'standard',
+          isDemo: true,
+        },
+        ...prev,
+      ]);
       setShareResult({
         accountsCount: selectedAccounts.length,
         totalSol,
@@ -626,7 +804,7 @@ function SolarSweepApp({
 
         const gaslessChunks = chunkSweepAccounts(
           selectedAccounts,
-          MAX_ACCOUNTS_PER_TX
+          effectiveMaxAccountsPerTx
         );
         for (let i = 0; i < gaslessChunks.length; i++) {
           const chunk = gaslessChunks[i];
@@ -740,6 +918,7 @@ function SolarSweepApp({
           extraSolarLamports,
           referrer: validReferrerPk,
           referralLamports: validReferralLamports,
+          maxAccountsPerTx: effectiveMaxAccountsPerTx,
         });
 
         // Fast pre-flight simulation to catch frozen/fee-locked accounts immediately
@@ -766,6 +945,24 @@ function SolarSweepApp({
       }
 
       setTxSignatures(confirmedSigs);
+      setSweepHistory(
+        appendSweepHistory({
+          timestampIso: new Date().toISOString(),
+          network,
+          walletAddress: publicKey.toBase58(),
+          txSignatures: confirmedSigs,
+          accountsClosed: selectedAccounts.length,
+          totalReclaimedSol: totalSol,
+          userReceivedSol: userSol,
+          solarSupportSol: Math.max(
+            0,
+            solarSol - previewReferralLamports / LAMPORTS_PER_SOL
+          ),
+          referralSol: previewReferralLamports / LAMPORTS_PER_SOL,
+          solPriceEur,
+          mode: useGaslessFlow ? 'gasless' : 'standard',
+        })
+      );
       recordLeaderboardEntry({
         wattsFunded,
         accountsSwept: selectedAccounts.length,
@@ -880,6 +1077,12 @@ function SolarSweepApp({
               solPriceEur={solPriceEur}
               customMainnetRpc={customMainnetRpc}
               onSaveCustomMainnetRpc={onSaveCustomMainnetRpc}
+              safetyMode={safetyMode}
+              onChangeSafetyMode={handleChangeSafetyMode}
+              onRevokeApprovals={handleRevokeApprovals}
+              isRevoking={isRevoking}
+              revokeError={revokeError}
+              revokeSuccessSig={revokeSuccessSig}
             />
           </div>
 
@@ -908,6 +1111,12 @@ function SolarSweepApp({
               onToggleLeftoverSol={setIncludeLeftoverSol}
               effectiveReferrer={effectiveReferrer}
               referralLamports={previewReferralLamports}
+              ledgerMode={ledgerMode}
+              onToggleLedgerMode={setLedgerMode}
+              maxAccountsPerTx={effectiveMaxAccountsPerTx}
+              canExportCsv={activeHistory.length > 0}
+              onExportTaxCsv={handleExportTaxCsv}
+              historyCount={activeHistory.length}
             />
             <SupporterProfileCard
               t={t}

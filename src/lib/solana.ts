@@ -16,6 +16,7 @@ import {
   createHarvestWithheldTokensToMintInstruction,
   createInitializeMint2Instruction,
   createMintToInstruction,
+  createRevokeInstruction,
   getAssociatedTokenAddressSync,
   getMinimumBalanceForRentExemptMint,
   MINT_SIZE,
@@ -64,6 +65,9 @@ export interface ScannedTokenAccount {
   isFrozen?: boolean;
   hasWithheldFee?: boolean;
   hasExternalCloseAuthority?: boolean;
+  delegate?: string | null;
+  delegatedAmountRaw?: bigint;
+  delegatedUiAmount?: number;
   symbol?: string;
   name?: string;
   isDemo?: boolean;
@@ -270,6 +274,12 @@ export async function scanWalletTokens(
           mint?: string;
           owner?: string;
           closeAuthority?: string;
+          delegate?: string;
+          delegatedAmount?: {
+            amount?: string;
+            decimals?: number;
+            uiAmount?: number | null;
+          };
           state?: string;
           extensions?: Array<{
             extension?: string;
@@ -312,6 +322,16 @@ export async function scanWalletTokens(
           })
         );
       const isFrozen = info.state === 'frozen' || hasExternalCloseAuthority;
+      const delegate =
+        typeof info.delegate === 'string' && info.delegate.length > 0
+          ? info.delegate
+          : null;
+      const delegatedAmountRaw = delegate
+        ? BigInt(info.delegatedAmount?.amount ?? '0')
+        : 0n;
+      const delegatedUiAmount = delegate
+        ? info.delegatedAmount?.uiAmount ?? 0
+        : 0;
 
       results.push({
         address: item.pubkey.toBase58(),
@@ -327,6 +347,9 @@ export async function scanWalletTokens(
         isFrozen,
         hasWithheldFee,
         hasExternalCloseAuthority,
+        delegate,
+        delegatedAmountRaw,
+        delegatedUiAmount,
         symbol: protectedMeta?.symbol,
         name: protectedMeta?.name,
       });
@@ -655,6 +678,7 @@ export function buildSweepTransactions(params: {
   extraSolarLamports?: number;
   referrer?: PublicKey;
   referralLamports?: number;
+  maxAccountsPerTx?: number;
 }): Transaction[] {
   const {
     owner,
@@ -666,11 +690,16 @@ export function buildSweepTransactions(params: {
     extraSolarLamports = 0,
     referrer,
     referralLamports = 0,
+    maxAccountsPerTx = MAX_ACCOUNTS_PER_TX,
   } = params;
   const clampedSplit = Math.max(0, Math.min(100, Math.round(splitPercent)));
+  const effectiveMaxAccounts = Math.max(
+    1,
+    Math.min(MAX_ACCOUNTS_PER_TX, Math.floor(maxAccountsPerTx))
+  );
   const transactions: Transaction[] = [];
 
-  const chunks = chunkSweepAccounts(accounts, MAX_ACCOUNTS_PER_TX);
+  const chunks = chunkSweepAccounts(accounts, effectiveMaxAccounts);
 
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
@@ -860,6 +889,56 @@ export function buildSweepTransactions(params: {
           })
         );
       }
+    }
+
+    transactions.push(tx);
+  }
+
+  return transactions;
+}
+
+export function buildRevokeTransactions(params: {
+  owner: PublicKey;
+  accounts: ScannedTokenAccount[];
+  blockhash: string;
+  maxAccountsPerTx?: number;
+  includeComputeBudget?: boolean;
+}): Transaction[] {
+  const {
+    owner,
+    accounts,
+    blockhash,
+    maxAccountsPerTx = MAX_ACCOUNTS_PER_TX,
+    includeComputeBudget = false,
+  } = params;
+
+  const delegatable = accounts.filter((acc) => Boolean(acc.delegate));
+  if (delegatable.length === 0) return [];
+
+  const effectiveMax = Math.max(
+    1,
+    Math.min(MAX_ACCOUNTS_PER_TX, Math.floor(maxAccountsPerTx))
+  );
+  const transactions: Transaction[] = [];
+
+  for (let i = 0; i < delegatable.length; i += effectiveMax) {
+    const batch = delegatable.slice(i, i + effectiveMax);
+    const tx = new Transaction();
+    tx.recentBlockhash = blockhash;
+    tx.feePayer = owner;
+
+    if (includeComputeBudget) {
+      const cuLimit = Math.min(120_000, Math.max(12_000, 6_000 + batch.length * 4_500));
+      tx.add(
+        ComputeBudgetProgram.setComputeUnitLimit({ units: cuLimit }),
+        ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 50_000 })
+      );
+    }
+
+    for (const acc of batch) {
+      const programId =
+        acc.programId === 'token-2022' ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
+      tx.add(createRevokeInstruction(new PublicKey(acc.address), owner, [], programId));
     }
 
     transactions.push(tx);
@@ -1176,6 +1255,9 @@ export const DEMO_TOKENS: ScannedTokenAccount[] = [
     programId: 'token',
     isEmpty: false,
     isProtected: true,
+    delegate: 'OldDexSpender111111111111111111111111111111',
+    delegatedAmountRaw: 1_000_000_000n,
+    delegatedUiAmount: 1000,
     symbol: 'USDC',
     name: 'USD Coin',
     isDemo: true,

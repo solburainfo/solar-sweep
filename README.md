@@ -94,7 +94,11 @@ All Solana sweeps and direct donations route to the same transparent public Trea
 
 ---
 
-## Features
+## Features (v1.1 Enterprise)
+- **Safe Mode / Pro Mode:** defaults to **Safe Mode** (empty `0`-balance accounts & empty `OpenOrders` only — `0%` chance of burning tokens or NFTs). **Pro Mode** unlocks dust token burning & manual spam NFT closing.
+- **Ledger Hardware Mode:** optional toggle splitting cleanup into smaller Legacy transactions (`max 4` accounts/TX) for clean hardware wallet signing without ALT errors.
+- **Active Token Approval Revoker (SPL `Revoke`):** scans active `delegate` spending approvals in the same RPC pass and revokes them cleanly with official SPL / Token-2022 `Revoke` instructions (`0` custom contracts).
+- **1-Click CSV Tax Export:** client-side UTF-8 CSV report compatible with Koinly / CoinTracker (with RFC-4180 formula-injection protection and Solscan TX links).
 - **15 world languages** with auto-detection and Arabic RTL layout (`EN, HR, DE, ES, FR, IT, PT, PL, TR, RU, ZH, JA, KO, AR, HI`).
 - **Honest 3-stage supporter status:** automatically transitions `Phase 1 Founding Supporter` → `Phase 2 • Pending Plant` → `Live Solar Plant` (controlled by `SOLAR_PLANT_LIVE` in `src/config.ts`).
 - **Shareable `1200×630` PNG certificates** & **scannable QR referral cards**.

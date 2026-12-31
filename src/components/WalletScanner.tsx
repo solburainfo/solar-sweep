@@ -14,6 +14,8 @@ import {
   Image,
   Layers,
   X,
+  ShieldCheck,
+  ShieldAlert,
 } from 'lucide-react';
 import { LAMPORTS_PER_SOL } from '@solana/web3.js';
 import {
@@ -23,6 +25,7 @@ import {
 } from '../config';
 import type { Lang, TranslationDict } from '../i18n';
 import { getExtrasTranslations } from '../locales/extras';
+import { getV11Translations } from '../locales/v11';
 import {
   formatSol,
   shortenAddress,
@@ -52,6 +55,12 @@ interface WalletScannerProps {
   solPriceEur: number;
   customMainnetRpc: string;
   onSaveCustomMainnetRpc: (url: string) => void;
+  safetyMode: 'safe' | 'pro';
+  onChangeSafetyMode: (mode: 'safe' | 'pro') => void;
+  onRevokeApprovals: (targets: ScannedTokenAccount[]) => void;
+  isRevoking: boolean;
+  revokeError: string | null;
+  revokeSuccessSig: string | null;
 }
 
 export function WalletScanner({
@@ -77,14 +86,28 @@ export function WalletScanner({
   solPriceEur,
   customMainnetRpc,
   onSaveCustomMainnetRpc,
+  safetyMode,
+  onChangeSafetyMode,
+  onRevokeApprovals,
+  isRevoking,
+  revokeError,
+  revokeSuccessSig,
 }: WalletScannerProps) {
   const extras = getExtrasTranslations(lang);
+  const v11 = getV11Translations(lang);
   const [rpcOpen, setRpcOpen] = useState(false);
   const [rpcDraft, setRpcDraft] = useState(customMainnetRpc);
   const [rpcSavedNotice, setRpcSavedNotice] = useState(false);
   const totalLockedLamports = accounts.reduce((sum, a) => sum + a.lamports, 0);
   const totalLockedSol = totalLockedLamports / LAMPORTS_PER_SOL;
-  const hasNftAccounts = accounts.some((a) => a.kind === 'nft');
+  const visibleAccounts =
+    safetyMode === 'safe'
+      ? accounts.filter((a) => a.isEmpty || a.kind === 'openorders')
+      : accounts;
+  const hiddenInSafeModeCount =
+    safetyMode === 'safe' ? accounts.length - visibleAccounts.length : 0;
+  const delegatedAccounts = accounts.filter((a) => Boolean(a.delegate));
+  const hasNftAccounts = visibleAccounts.some((a) => a.kind === 'nft');
 
   const hasNonZeroSelected = accounts.some(
     (a) => selectedAddresses.has(a.address) && !a.isEmpty
@@ -315,6 +338,160 @@ export function WalletScanner({
             </div>
           </div>
 
+          {/* Active Token Approvals (SPL Revoke Delegates) */}
+          {delegatedAccounts.length > 0 ? (
+            <div className="mt-4 rounded-2xl border border-amber-500/35 bg-amber-500/8 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <div>
+                    <div className="text-sm font-bold text-amber-200">
+                      {v11.revokePanelTitle} ({delegatedAccounts.length})
+                    </div>
+                    <p className="mt-0.5 text-xs text-amber-100/75">
+                      {v11.revokePanelDesc}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRevokeApprovals(delegatedAccounts)}
+                  disabled={isRevoking}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-amber-400 disabled:opacity-60"
+                >
+                  {isRevoking ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      {v11.revokingLabel}
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {v11.revokeAllButton}
+                    </>
+                  )}
+                </button>
+              </div>
+              <div className="mt-3 space-y-2">
+                {delegatedAccounts.map((acc) => (
+                  <div
+                    key={`rev-${acc.address}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-950/75 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 font-semibold text-white">
+                        <span>{acc.symbol ?? shortenAddress(acc.mint, 4)}</span>
+                        <span className="font-mono text-[11px] font-normal text-amber-300">
+                          {v11.allowanceLabel}:{' '}
+                          {(acc.delegatedUiAmount ?? 0).toLocaleString('en-US', {
+                            maximumFractionDigits: 4,
+                          })}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-slate-400">
+                        <span>
+                          {v11.delegateSpenderLabel}:{' '}
+                          {shortenAddress(acc.delegate ?? '', 6)}
+                        </span>
+                        {!acc.isDemo && acc.delegate && (
+                          <a
+                            href={getSolscanAccountUrl(acc.delegate, network)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center text-slate-500 hover:text-amber-300"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRevokeApprovals([acc])}
+                      disabled={isRevoking}
+                      className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-60"
+                    >
+                      {v11.revokeOneButton}
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {revokeError && (
+                <div className="mt-2.5 flex items-center gap-1.5 text-xs text-red-300">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-400" />
+                  <span>{revokeError}</span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {v11.noApprovalsBadge}
+              </span>
+              {revokeSuccessSig && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {v11.revokeSuccess}
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Safe Mode vs Pro Mode segmented bar */}
+          <div className="mt-4 flex flex-col gap-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900/90 p-1">
+              <button
+                type="button"
+                onClick={() => onChangeSafetyMode('safe')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  safetyMode === 'safe'
+                    ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {v11.safeModeLabel}
+                <span className="hidden rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] sm:inline">
+                  {v11.safeModeBadge}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeSafetyMode('pro')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  safetyMode === 'pro'
+                    ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" />
+                {v11.proModeLabel}
+              </button>
+            </div>
+            <p className="text-[11px] leading-snug text-slate-400 sm:text-right">
+              {safetyMode === 'safe' ? v11.safeModeHint : v11.proModeHint}
+            </p>
+          </div>
+
+          {hiddenInSafeModeCount > 0 && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/8 px-3.5 py-2 text-xs text-sky-200">
+              <span>
+                {v11.safeModeHiddenNotice.replace(
+                  '{count}',
+                  String(hiddenInSafeModeCount)
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => onChangeSafetyMode('pro')}
+                className="font-bold text-amber-300 underline decoration-amber-400/50 hover:text-amber-200"
+              >
+                {v11.switchToProButton}
+              </button>
+            </div>
+          )}
+
           {/* Non-zero burn warning */}
           {hasNonZeroSelected && (
             <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-xs leading-relaxed text-orange-200">
@@ -336,7 +513,7 @@ export function WalletScanner({
 
           {/* Mobile native cards (zero horizontal scroll) */}
           <div className="mt-4 space-y-2.5 md:hidden">
-            {accounts.map((acc) => {
+            {visibleAccounts.map((acc) => {
               const checked = selectedAddresses.has(acc.address);
               const disabled = Boolean(acc.isFrozen);
               return (
@@ -491,7 +668,7 @@ export function WalletScanner({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80 bg-slate-950/40">
-                {accounts.map((acc) => {
+                {visibleAccounts.map((acc) => {
                   const checked = selectedAddresses.has(acc.address);
                   const disabled = Boolean(acc.isFrozen);
                   return (

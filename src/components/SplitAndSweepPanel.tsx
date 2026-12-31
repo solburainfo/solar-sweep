@@ -7,6 +7,8 @@ import {
   AlertCircle,
   Wallet,
   Sparkles,
+  Download,
+  Cpu,
 } from 'lucide-react';
 import { LAMPORTS_PER_SOL } from '@solana/web3.js';
 import {
@@ -18,6 +20,7 @@ import {
 } from '../config';
 import type { Lang, TranslationDict } from '../i18n';
 import { getExtrasTranslations } from '../locales/extras';
+import { getV11Translations } from '../locales/v11';
 import { formatSol, type ScannedTokenAccount } from '../lib/solana';
 import { chunkSweepAccounts } from '../lib/solanaExtensions';
 
@@ -52,6 +55,12 @@ interface SplitAndSweepPanelProps {
   onToggleLeftoverSol?: (checked: boolean) => void;
   effectiveReferrer?: string | null;
   referralLamports?: number;
+  ledgerMode?: boolean;
+  onToggleLedgerMode?: (enabled: boolean) => void;
+  maxAccountsPerTx?: number;
+  canExportCsv?: boolean;
+  onExportTaxCsv?: () => void;
+  historyCount?: number;
 }
 
 export function SplitAndSweepPanel({
@@ -78,6 +87,12 @@ export function SplitAndSweepPanel({
   onToggleLeftoverSol,
   effectiveReferrer = null,
   referralLamports = 0,
+  ledgerMode = false,
+  onToggleLedgerMode,
+  maxAccountsPerTx = MAX_ACCOUNTS_PER_TX,
+  canExportCsv = false,
+  onExportTaxCsv,
+  historyCount = 0,
 }: SplitAndSweepPanelProps) {
   const totalLamports = selectedAccounts.reduce((sum, a) => sum + a.lamports, 0);
   const totalSol = totalLamports / LAMPORTS_PER_SOL;
@@ -98,8 +113,9 @@ export function SplitAndSweepPanel({
   const solarEur = solarSol * solPriceEur;
   const userEur = userSol * solPriceEur;
   const extras = getExtrasTranslations(lang);
+  const v11 = getV11Translations(lang);
   const wattsFunded = eurToSolarWatts(solarEur); // 1 W ≈ 1.40 € for 50 kW / €70,000 target
-  const txCount = chunkSweepAccounts(selectedAccounts, MAX_ACCOUNTS_PER_TX).length;
+  const txCount = chunkSweepAccounts(selectedAccounts, maxAccountsPerTx).length;
   const hasBurnInstructions = selectedAccounts.some(
     (a) => !a.isEmpty && a.kind !== 'nft' && a.kind !== 'openorders'
   );
@@ -375,10 +391,31 @@ export function SplitAndSweepPanel({
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>{t.summaryTxCount}</span>
             <span className="font-mono">
-              {txCount} (max {MAX_ACCOUNTS_PER_TX}/tx)
+              {txCount} (max {maxAccountsPerTx}/tx)
             </span>
           </div>
         </div>
+
+        {/* Ledger Hardware Mode toggle */}
+        {onToggleLedgerMode && (
+          <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300 transition hover:border-slate-700">
+            <input
+              type="checkbox"
+              checked={ledgerMode}
+              onChange={(e) => onToggleLedgerMode(e.target.checked)}
+              className="mt-0.5 h-4 w-4 cursor-pointer rounded border-slate-600 bg-slate-900 accent-sky-500"
+            />
+            <div className="leading-snug">
+              <div className="flex items-center gap-1.5 font-semibold text-sky-300">
+                <Cpu className="h-3.5 w-3.5" />
+                <span>{v11.ledgerModeLabel}</span>
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500">
+                {v11.ledgerModeHint}
+              </div>
+            </div>
+          </label>
+        )}
 
         {/* Instruction Inspector */}
         <div className="mt-4 rounded-2xl border border-slate-800/90 bg-slate-900/40 p-3.5">
@@ -458,6 +495,45 @@ export function SplitAndSweepPanel({
                 <ExternalLink className="h-3 w-3" />
               </a>
             ))}
+            {canExportCsv && onExportTaxCsv && (
+              <button
+                type="button"
+                onClick={onExportTaxCsv}
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {v11.taxExportButton}
+                {isDemoMode && (
+                  <span className="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] text-amber-300">
+                    {v11.taxExportDemoLabel}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Persistent 1-Click CSV Tax Export button when history exists */}
+        {txSignatures.length === 0 && canExportCsv && onExportTaxCsv && (
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={onExportTaxCsv}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/70 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-amber-500/40 hover:text-amber-200"
+            >
+              <Download className="h-3.5 w-3.5 text-amber-400" />
+              <span>
+                {v11.taxExportButton} ({historyCount})
+              </span>
+              {isDemoMode && (
+                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">
+                  {v11.taxExportDemoLabel}
+                </span>
+              )}
+            </button>
+            <p className="mt-1 text-center text-[10px] text-slate-500">
+              {v11.taxExportHint}
+            </p>
           </div>
         )}
       </div>
