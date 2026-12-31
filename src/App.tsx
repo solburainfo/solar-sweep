@@ -76,6 +76,8 @@ import {
   type MultiChainBalances,
 } from './lib/multichain';
 import { HeroBanner, TreasuryProgress } from './components/TreasuryProgress';
+import { MobileWalletConnectBar } from './components/MobileWalletConnectBar';
+import { isExternalMobileBrowser } from './lib/mobileWallet';
 import { WalletScanner } from './components/WalletScanner';
 import {
   SplitAndSweepPanel,
@@ -1209,6 +1211,10 @@ function SolarSweepApp({
               onOpenVision={() => handleNavigate('vision')}
             />
 
+            {!publicKey && !isDemoMode && (
+              <MobileWalletConnectBar lang={lang} />
+            )}
+
         {network === 'devnet' && (
           <Suspense fallback={null}>
             <DevnetLab
@@ -1472,10 +1478,17 @@ export default function App() {
   );
   // Empty wallets array allows Wallet Standard wallets (Phantom, Solflare, Backpack, OKX) to auto-register cleanly
   const wallets = useMemo(() => [], []);
+  const shouldAutoConnect = useMemo(() => !isExternalMobileBrowser(), []);
 
   return (
     <ConnectionProvider key={endpoint} endpoint={endpoint}>
-      <WalletProvider wallets={wallets} autoConnect>
+      <WalletProvider
+        wallets={wallets}
+        autoConnect={shouldAutoConnect}
+        onError={(err) => {
+          console.warn('Wallet adapter error:', err.message || err.name);
+        }}
+      >
         <WalletModalProvider>
           <SolarSweepApp
             lang={lang}

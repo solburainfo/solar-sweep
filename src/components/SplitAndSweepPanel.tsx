@@ -24,6 +24,7 @@ import { getV11Translations } from '../locales/v11';
 import { getV12Translations } from '../locales/v12';
 import { formatSol, type ScannedTokenAccount } from '../lib/solana';
 import { chunkSweepAccounts } from '../lib/solanaExtensions';
+import { MobileWalletConnectBar } from './MobileWalletConnectBar';
 
 export interface GaslessStatus {
   enabled: boolean;
@@ -470,6 +471,10 @@ export function SplitAndSweepPanel({
 
         {/* Primary CTA */}
         <div className="mt-5">{renderPrimaryButton()}</div>
+
+        {!isDemoMode && !connectedAddress && (
+          <MobileWalletConnectBar lang={lang} compact />
+        )}
 
         {/* Gasless Relayer Status Pill (Mainnet — only shown when active/ready) */}
         {network === 'mainnet' && relayerStatus?.enabled && relayerStatus.ready && (
