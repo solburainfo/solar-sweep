@@ -536,7 +536,11 @@ function SolarSweepApp({
 
   const handleToggleSelect = (address: string) => {
     const target = accounts.find((a) => a.address === address);
-    if (target?.isFrozen) return;
+    if (!target || target.isFrozen) return;
+    const isSelecting = !selectedAddresses.has(address);
+    if (isSelecting && !target.isEmpty && safetyMode === 'safe') {
+      setSafetyMode('pro');
+    }
     setSelectedAddresses((prev) => {
       const next = new Set(prev);
       if (next.has(address)) next.delete(address);
@@ -546,6 +550,7 @@ function SolarSweepApp({
   };
 
   const handleSelectEmptyOnly = () => {
+    setSafetyMode('safe');
     setSelectedAddresses(
       new Set(
         accounts
@@ -577,16 +582,13 @@ function SolarSweepApp({
   };
 
   const handleSelectAllUnprotected = () => {
-    setSelectedAddresses(
-      new Set(
-        accounts
-          .filter((a) => {
-            if (a.isProtected || a.isFrozen || a.kind === 'nft') return false;
-            return safetyMode === 'safe' ? a.isEmpty : true;
-          })
-          .map((a) => a.address)
-      )
+    const targets = accounts.filter(
+      (a) => !a.isProtected && !a.isFrozen && a.kind !== 'nft'
     );
+    if (targets.some((a) => !a.isEmpty)) {
+      setSafetyMode('pro');
+    }
+    setSelectedAddresses(new Set(targets.map((a) => a.address)));
   };
 
   const handleRevokeApprovals = async (targets: ScannedTokenAccount[]) => {

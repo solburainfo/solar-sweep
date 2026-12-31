@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Shield,
   Flame,
+  Check,
   CheckCircle2,
   Loader2,
   Trash2,
@@ -154,15 +155,7 @@ export function WalletScanner({
             ? defiAccounts
             : activeTab === 'approvals'
               ? delegatedAccounts
-              : safetyMode === 'safe'
-                ? accounts.filter(
-                    (a) => a.isEmpty || a.kind === 'openorders' || a.kind === 'stake'
-                  )
-                : accounts;
-  const hiddenInSafeModeCount =
-    activeTab === 'all' && safetyMode === 'safe'
-      ? accounts.length - visibleAccounts.length
-      : 0;
+              : accounts;
   const hasNftAccounts = visibleAccounts.some((a) => a.kind === 'nft');
   const showCnftSection =
     cnfts.length > 0 && (activeTab === 'all' || activeTab === 'nfts');
@@ -363,7 +356,7 @@ export function WalletScanner({
       )}
 
       {/* Summary & Bulk actions */}
-      {accounts.length > 0 && (
+      {(accounts.length > 0 || cnfts.length > 0) && (
         <>
           <div className="mt-5 flex min-w-0 flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#090b16]/90 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
             <div className="min-w-0 break-words text-sm leading-snug text-slate-300">
@@ -616,24 +609,6 @@ export function WalletScanner({
             </p>
           </div>
 
-          {hiddenInSafeModeCount > 0 && (
-            <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/8 px-3.5 py-2 text-xs text-sky-200">
-              <span className="min-w-0 break-words">
-                {v11.safeModeHiddenNotice.replace(
-                  '{count}',
-                  String(hiddenInSafeModeCount)
-                )}
-              </span>
-              <button
-                type="button"
-                onClick={() => onChangeSafetyMode('pro')}
-                className="font-bold text-amber-300 underline decoration-amber-400/50 hover:text-amber-200"
-              >
-                {v11.switchToProButton}
-              </button>
-            </div>
-          )}
-
           {/* Non-zero burn warning */}
           {hasNonZeroSelected && (
             <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-xs leading-relaxed text-orange-200">
@@ -654,7 +629,8 @@ export function WalletScanner({
           )}
 
           {/* Mobile native cards (zero horizontal scroll) */}
-          <div className="mt-4 space-y-2.5 md:hidden">
+          {visibleAccounts.length > 0 && (
+            <div className="mt-4 space-y-2.5 md:hidden">
             {visibleAccounts.map((acc) => {
               const checked = selectedAddresses.has(acc.address);
               const disabled = Boolean(acc.isFrozen);
@@ -674,13 +650,22 @@ export function WalletScanner({
                 >
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={checked && !disabled}
-                        disabled={disabled}
-                        onChange={() => {}}
-                        className="h-4 w-4 shrink-0 rounded border-slate-600 bg-slate-900 accent-[#14F195]"
-                      />
+                      <span
+                        role="checkbox"
+                        aria-checked={checked && !disabled}
+                        aria-disabled={disabled}
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition ${
+                          disabled
+                            ? 'border-slate-700 bg-slate-900/60 opacity-40'
+                            : checked
+                              ? 'border-[#14F195] bg-[#14F195] text-[#05060b] shadow-sm shadow-[#14F195]/40'
+                              : 'border-slate-500 bg-[#0d1122] hover:border-[#14F195]/70'
+                        }`}
+                      >
+                        {checked && !disabled && (
+                          <Check className="h-3.5 w-3.5 stroke-[3]" />
+                        )}
+                      </span>
                       <div
                         className={`relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs font-bold ${
                           acc.isFrozen
@@ -852,10 +837,12 @@ export function WalletScanner({
                 </div>
               );
             })}
-          </div>
+            </div>
+          )}
 
           {/* Desktop token list */}
-          <div className="mt-4 hidden overflow-x-auto rounded-2xl border border-slate-800 md:block">
+          {visibleAccounts.length > 0 && (
+            <div className="mt-4 hidden overflow-x-auto rounded-2xl border border-slate-800 md:block">
             <table className="w-full min-w-[540px] border-collapse text-left text-sm">
               <thead className="bg-slate-900/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 <tr>
@@ -885,13 +872,22 @@ export function WalletScanner({
                       } ${acc.isProtected && !disabled ? 'opacity-75' : ''}`}
                     >
                       <td className="px-3 py-3">
-                        <input
-                          type="checkbox"
-                          checked={checked && !disabled}
-                          disabled={disabled}
-                          onChange={() => {}}
-                          className="h-4 w-4 cursor-pointer rounded border-slate-600 bg-slate-900 accent-[#14F195] disabled:cursor-not-allowed"
-                        />
+                        <span
+                          role="checkbox"
+                          aria-checked={checked && !disabled}
+                          aria-disabled={disabled}
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition ${
+                            disabled
+                              ? 'cursor-not-allowed border-slate-700 bg-slate-900/60 opacity-40'
+                              : checked
+                                ? 'cursor-pointer border-[#14F195] bg-[#14F195] text-[#05060b] shadow-sm shadow-[#14F195]/40'
+                                : 'cursor-pointer border-slate-500 bg-[#0d1122] hover:border-[#14F195]/70'
+                          }`}
+                        >
+                          {checked && !disabled && (
+                            <Check className="h-3.5 w-3.5 stroke-[3]" />
+                          )}
+                        </span>
                       </td>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2">
@@ -1063,7 +1059,8 @@ export function WalletScanner({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          )}
           {/* Compressed Spam NFTs (cNFTs / Bubblegum) */}
           {showCnftSection && (
             <div className="mt-5 min-w-0 max-w-full rounded-2xl border border-[#9945FF]/35 bg-[#9945FF]/[0.07] p-3.5 sm:p-4">
