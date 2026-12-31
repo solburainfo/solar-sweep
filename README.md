@@ -61,6 +61,20 @@ Private keys (`RELAYER_PRIVATE_KEY`, `SOLANA_MAINNET_RPC_URL`) live **only** in 
 
 ---
 
+## Community Security & Code Reviews
+
+Every independent code review strengthens non-custodial safety. Thank you to the Solana developers who audited the codebase and helped harden production:
+
+| Reviewer | Source | Finding / Improvement | Resolution |
+| --- | --- | --- | --- |
+| `u/Bloqarl` | [`r/solanadev`](https://www.reddit.com/r/solanadev/comments/1ywgxcw/i_built_an_opensource_0customcontract_solana_rent/) | Priority fee exceeded `20,000` lamports at 8 accounts + relayer failed-TX abuse protection | [`af426d3`](https://github.com/solburainfo/solar-sweep/commit/af426d31a0fe9e89ee5f80e91a06eccfef62b866) (dynamic CU cap `<= 18,000` lamports, per-wallet/IP rate limits & 24h on-chain failed-TX breaker) |
+| `u/Karimoush_Hariti` | [`r/solanadev`](https://www.reddit.com/r/solanadev/comments/1ywgxcw/i_built_an_opensource_0customcontract_solana_rent/) | Dynamically tighten CU limit per batch without raising user reimbursement | [`af426d3`](https://github.com/solburainfo/solar-sweep/commit/af426d31a0fe9e89ee5f80e91a06eccfef62b866) (`sim.value.unitsConsumed` + 20% + 4k CU buffer) |
+| `u/Powerful_Escape6761` | [`r/solanadev`](https://www.reddit.com/r/solanadev/comments/1ywgxcw/i_built_an_opensource_0customcontract_solana_rent/) | Filter external `closeAuthority` & unlock Token-2022 withheld fees via `HarvestWithheldTokensToMint` | [`af426d3`](https://github.com/solburainfo/solar-sweep/commit/af426d31a0fe9e89ee5f80e91a06eccfef62b866) (added in both client scanner and relayer) |
+
+**Want to contribute?** Fork the repo and open a Pull Request (see [`CONTRIBUTING.md`](CONTRIBUTING.md)), join [Issue #1 — Community Security & Code Audit](https://github.com/solburainfo/solar-sweep/issues/1), or report vulnerabilities privately via [`SECURITY.md`](SECURITY.md).
+
+---
+
 ## 2-Phase Public Treasury & Multi-Chain Donations
 
 All Solana sweeps and direct donations route to the same transparent public Treasury wallet set (live balances aggregate automatically into the progress bar):
