@@ -12,7 +12,7 @@ Security and user safety are core priorities for **SOLAR SWEEP (`solbura.com`)**
 - **Read-only scanning:** Inspecting wallet rent requires only a public address — no wallet connection or signature.
 - **Pre-flight simulation:** Transactions are simulated before broadcasting to catch frozen or invalid accounts.
 - **Safe selection defaults:** Protected tokens (`USDC`, `USDT`, `WSOL`, etc.), frozen accounts, and NFTs are excluded from auto-selection.
-- **Self-sustaining Gasless Relayer (optional 0-SOL flow):** Server-side guards (`server/gaslessRelayer.ts` and `functions/api/gasless-sweep.ts`) validate fee-payer safety, owner authority, and instruction allowlists before co-signing.
+- **Self-sustaining Gasless Relayer (optional 0-SOL flow):** Server-side guards (`server/gaslessRelayer.ts` and `functions/api/gasless-sweep.ts`) validate fee-payer safety, owner authority, instruction allowlists, dynamic CU/priority-fee caps (`<= 18,000` lamports), paginated 24h failed-TX circuit breaker (`MAX_DAILY_FAILED_TXS = 25`), and a stateless per-wallet failed-TX cooldown (`MAX_WALLET_DAILY_FAILED_TXS = 2`) before co-signing.
 
 ## Official Domain & Verified Public Treasury Addresses
 
@@ -47,3 +47,12 @@ Please include:
 3. Minimal reproduction steps (preferably on Solana Devnet — never include real private keys).
 
 Maintainers will acknowledge reports promptly, investigate in good faith, and coordinate responsible disclosure once a fix is deployed.
+
+## Security Audit Acknowledgments
+
+We gratefully credit community researchers and security engineers who reviewed SOLAR SWEEP and helped harden it in the open:
+
+- **Bloqarl ([Zealynx](https://www.zealynx.io/))** — Dynamic CU limit & priority-fee ceiling, rate limits & global 24h failed-TX circuit breaker (`af426d3`), `before`-cursor signature pagination (`bb28403`), and stateless per-wallet failed-TX cooldown against TOCTOU griefing.
+- **`u/Powerful_Escape6761`** — External `closeAuthority` filtering (`scanWalletTokens` & `server/gaslessRelayer.ts`) and atomic Token-2022 `HarvestWithheldTokensToMint` before `Burn` + `CloseAccount` (`af426d3`).
+- **`u/Karimoush_Hariti`** — Gasless Relayer compute-budget fee economics review (`af426d3`).
+- **`@CalibratedGhosts` (Hermes)** — `solana-program/token-2022` `processor.rs` review covering `Pausable`, `PermissionedBurn`, `ConfidentialTransfer*`, and unknown TLV extensions (tracked in [Issue #1](https://github.com/solburainfo/solar-sweep/issues/1) for `v1.3`).

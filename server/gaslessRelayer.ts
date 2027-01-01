@@ -76,11 +76,20 @@ const WALLET_RATE_LIMIT_WINDOW_MS = 10 * 60_000; // 3 requests / 10 min per wall
 const IP_RATE_LIMIT_MAX = 12;
 const IP_RATE_LIMIT_WINDOW_MS = 10 * 60_000; // 12 requests / 10 min per IP
 const MAX_DAILY_FAILED_TXS = 25; // Global 24h cap (<= 0.00045 SOL max failed-tx loss/day)
+export const MAX_WALLET_DAILY_FAILED_TXS = 2; // Per-wallet 24h failed relayer-TX cap before global pause
+export const WALLET_FAILED_TX_MAX_PAGES = 5;
 const FAILED_TX_CACHE_TTL_MS = 60_000;
 
 const walletRateBuckets = new Map<string, number[]>();
 const ipRateBuckets = new Map<string, number[]>();
-const failedTxCache = new Map<string, { count: number; fetchedAt: number }>();
+const failedTxCache = new Map<
+  string,
+  { count: number; failedSignatures: Set<string>; fetchedAt: number }
+>();
+const walletFailedTxCache = new Map<
+  string,
+  { count: number; fetchedAt: number }
+>();
 
 export function checkSlidingWindowRateLimit(
   bucketMap: Map<string, number[]>,
@@ -145,12 +154,17 @@ export function computeSafeComputeBudget(params: {
 export const DAILY_FAILED_TX_PAGE_LIMIT = 1000;
 export const DAILY_FAILED_TX_MAX_PAGES = 10;
 
+export interface RelayerFailedSignaturesResult {
+  count: number;
+  failedSignatures: Set<string>;
+}
+
 /**
- * Stateless global 24h failed-TX counter reading on-chain signatures for the relayer pubkey.
+ * Stateless global 24h failed-TX scanner reading on-chain signatures for the relayer pubkey.
  * Paginates via `before` cursor until the 24h cutoff is reached (or the failure cap is hit),
  * so >100 TXs/24h never evicts earlier failures from the daily loss cap.
  */
-export async function getRelayerDailyFailedTxCount(
+export async function getRelayerDailyFailedSignatures(
   connection: Pick<Connection, 'getSignaturesForAddress'>,
   relayerPk: PublicKey,
   options?: {
@@ -159,7 +173,7 @@ export async function getRelayerDailyFailedTxCount(
     nowMs?: number;
     bypassCache?: boolean;
   }
-): Promise<number> {
+): Promise<RelayerFailedSignaturesResult> {
   const cacheKey = relayerPk.toBase58();
   const now = options?.nowMs ?? Date.now();
   const cached = failedTxCache.get(cacheKey);
@@ -168,7 +182,10 @@ export async function getRelayerDailyFailedTxCount(
     cached &&
     now - cached.fetchedAt < FAILED_TX_CACHE_TTL_MS
   ) {
-    return cached.count;
+    return {
+      count: cached.count,
+      failedSignatures: cached.failedSignatures,
+    };
   }
 
   const pageLimit = Math.max(
@@ -180,6 +197,7 @@ export async function getRelayerDailyFailedTxCount(
   try {
     const cutoffSec = Math.floor(now / 1000) - 86_400;
     let count = 0;
+    const failedSignatures = new Set<string>();
     let before: string | undefined;
 
     for (let page = 0; page < maxPages; page++) {
@@ -197,6 +215,7 @@ export async function getRelayerDailyFailedTxCount(
         }
         if (s.err !== null) {
           count++;
+          failedSignatures.add(s.signature);
           if (count >= MAX_DAILY_FAILED_TXS) {
             break;
           }
@@ -213,7 +232,113 @@ export async function getRelayerDailyFailedTxCount(
     }
 
     if (!options?.bypassCache) {
-      failedTxCache.set(cacheKey, { count, fetchedAt: now });
+      failedTxCache.set(cacheKey, { count, failedSignatures, fetchedAt: now });
+    }
+    return { count, failedSignatures };
+  } catch {
+    return {
+      count: cached?.count ?? 0,
+      failedSignatures: cached?.failedSignatures ?? new Set<string>(),
+    };
+  }
+}
+
+export async function getRelayerDailyFailedTxCount(
+  connection: Pick<Connection, 'getSignaturesForAddress'>,
+  relayerPk: PublicKey,
+  options?: {
+    pageLimit?: number;
+    maxPages?: number;
+    nowMs?: number;
+    bypassCache?: boolean;
+  }
+): Promise<number> {
+  const res = await getRelayerDailyFailedSignatures(connection, relayerPk, options);
+  return res.count;
+}
+
+/**
+ * Stateless per-wallet 24h failed relayer-TX counter.
+ * Counts ONLY failed signatures that also appear in `relayerFailedSignatures`, so unrelated
+ * failed DEX swaps on an honest user's wallet never trigger a cooldown.
+ */
+export async function getWalletDailyRelayerFailedTxCount(
+  connection: Pick<Connection, 'getSignaturesForAddress'>,
+  ownerPk: PublicKey,
+  relayerFailedSignatures: ReadonlySet<string>,
+  options?: {
+    pageLimit?: number;
+    maxPages?: number;
+    nowMs?: number;
+    bypassCache?: boolean;
+  }
+): Promise<number> {
+  if (relayerFailedSignatures.size === 0) return 0;
+
+  const cacheKey = ownerPk.toBase58();
+  const now = options?.nowMs ?? Date.now();
+  if (walletFailedTxCache.size > 5000) {
+    const pruneBefore = now - FAILED_TX_CACHE_TTL_MS;
+    for (const [k, v] of walletFailedTxCache.entries()) {
+      if (v.fetchedAt < pruneBefore) walletFailedTxCache.delete(k);
+    }
+  }
+  const cached = walletFailedTxCache.get(cacheKey);
+  if (
+    !options?.bypassCache &&
+    cached &&
+    now - cached.fetchedAt < FAILED_TX_CACHE_TTL_MS
+  ) {
+    return cached.count;
+  }
+
+  const pageLimit = Math.max(
+    1,
+    Math.min(1000, options?.pageLimit ?? DAILY_FAILED_TX_PAGE_LIMIT)
+  );
+  const maxPages = Math.max(1, options?.maxPages ?? WALLET_FAILED_TX_MAX_PAGES);
+
+  try {
+    const cutoffSec = Math.floor(now / 1000) - 86_400;
+    let count = 0;
+    let before: string | undefined;
+
+    for (let page = 0; page < maxPages; page++) {
+      const sigs = await connection.getSignaturesForAddress(
+        ownerPk,
+        before ? { limit: pageLimit, before } : { limit: pageLimit }
+      );
+      if (sigs.length === 0) break;
+
+      let reachedCutoff = false;
+      for (const s of sigs) {
+        if (typeof s.blockTime === 'number' && s.blockTime < cutoffSec) {
+          reachedCutoff = true;
+          break;
+        }
+        if (s.err !== null && relayerFailedSignatures.has(s.signature)) {
+          count++;
+          if (count >= MAX_WALLET_DAILY_FAILED_TXS) {
+            break;
+          }
+        }
+      }
+
+      if (
+        reachedCutoff ||
+        count >= MAX_WALLET_DAILY_FAILED_TXS ||
+        sigs.length < pageLimit
+      ) {
+        break;
+      }
+
+      const lastSig = sigs[sigs.length - 1]?.signature;
+      if (!lastSig || lastSig === before) break;
+      before = lastSig;
+    }
+
+    if (!options?.bypassCache) {
+      walletFailedTxCache.set(cacheKey, { count, fetchedAt: now });
     }
     return count;
   } catch {
@@ -434,10 +559,10 @@ export async function prepareGaslessSweep(params: {
   const requestedSet = new Set(uniqueAddresses);
   const connection = new Connection(params.rpcUrl, 'confirmed');
 
-  // Check relayer balance & global 24h failed-TX loss cap
-  const [relayerLamports, dailyFailedTxs] = await Promise.all([
+  // Check relayer balance, per-wallet failed-TX cooldown, & global 24h failed-TX loss cap
+  const [relayerLamports, relayerFailed] = await Promise.all([
     connection.getBalance(relayer.publicKey, 'confirmed'),
-    getRelayerDailyFailedTxCount(connection, relayer.publicKey),
+    getRelayerDailyFailedSignatures(connection, relayer.publicKey),
   ]);
   if (relayerLamports < MIN_RELAYER_BALANCE_LAMPORTS) {
     return {
@@ -449,7 +574,22 @@ export async function prepareGaslessSweep(params: {
       relayerBalanceSol: relayerLamports / LAMPORTS_PER_SOL,
     };
   }
-  if (dailyFailedTxs >= MAX_DAILY_FAILED_TXS) {
+  const walletFailedTxs = await getWalletDailyRelayerFailedTxCount(
+    connection,
+    ownerPk,
+    relayerFailed.failedSignatures
+  );
+  if (walletFailedTxs >= MAX_WALLET_DAILY_FAILED_TXS) {
+    return {
+      ok: false,
+      status: 429,
+      errorCode: 'WALLET_FAILED_TX_COOLDOWN',
+      error: `This wallet reached the 24h failed gasless transaction limit (${MAX_WALLET_DAILY_FAILED_TXS}). Please retry after 24h or use standard mode.`,
+      relayerAddress: relayer.publicKey.toBase58(),
+      relayerBalanceSol: relayerLamports / LAMPORTS_PER_SOL,
+    };
+  }
+  if (relayerFailed.count >= MAX_DAILY_FAILED_TXS) {
     return {
       ok: false,
       status: 503,

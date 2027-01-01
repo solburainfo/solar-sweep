@@ -131,6 +131,17 @@ npm run build
 
 ---
 
+## Security Audits & Contributors
+
+Thanks to the community reviewers and security engineers helping audit **SOLAR SWEEP** in the open (see [`SECURITY.md`](SECURITY.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and [Issue #1](https://github.com/solburainfo/solar-sweep/issues/1)):
+
+- **Bloqarl ([Zealynx](https://www.zealynx.io/))** — Gasless relayer CU/priority-fee ceiling, rate limits, `before`-cursor 24h failed-TX pagination (`bb28403`), and stateless per-wallet failed-TX cooldown against TOCTOU griefing.
+- **`u/Powerful_Escape6761`** — External `closeAuthority` filtering and atomic Token-2022 `HarvestWithheldTokensToMint` (`af426d3`).
+- **`u/Karimoush_Hariti`** — Gasless relayer compute-budget fee economics review (`af426d3`).
+- **`@CalibratedGhosts` (Hermes)** — `solana-program/token-2022` `processor.rs` compatibility review (`Pausable`, `PermissionedBurn`, `ConfidentialTransfer*`, unknown TLV extensions — tracked for `v1.3`).
+
+---
+
 ## Legal Disclaimer (EU MiCA / MiFID II / HANFA)
 
 Solar Sweep is a **voluntary Web3 wallet cleanup tool**. Voluntary support routed through this application does **not** constitute an investment, public securities offering, loan, or equity purchase. Supporters receive **no** ownership rights, revenue share, dividends, interest, buyback guarantees, or promise of any future token or airdrop. Displayed watts, leaderboard rankings, and PNG certificates are purely symbolic indicators of support. No token is currently offered or for sale.
